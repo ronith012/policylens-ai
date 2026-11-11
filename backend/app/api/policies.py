@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
-from app.models.policy import PolicyDocument
+from app.models.policy import PolicyCoverageItem, PolicyDocument, PolicyField
 from app.models.user import User
-from app.schemas.policy import PolicyDocumentOut
+from app.schemas.policy import PolicyDecodedOut, PolicyDocumentOut
 from app.services.storage import StorageClient, get_storage_client
 from app.workers.ingestion import process_policy_document
 
@@ -72,12 +72,7 @@ def list_policies(
     )
 
 
-@router.get("/{policy_id}", response_model=PolicyDocumentOut)
-def get_policy(
-    policy_id: uuid.UUID,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> PolicyDocument:
+def _get_owned_policy_or_404(policy_id: uuid.UUID, db: Session, current_user: User) -> PolicyDocument:
     policy_document = db.get(PolicyDocument, policy_id)
     if (
         policy_document is None
@@ -86,3 +81,35 @@ def get_policy(
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Policy not found")
     return policy_document
+
+
+@router.get("/{policy_id}", response_model=PolicyDocumentOut)
+def get_policy(
+    policy_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PolicyDocument:
+    return _get_owned_policy_or_404(policy_id, db, current_user)
+
+
+@router.get("/{policy_id}/decoded", response_model=PolicyDecodedOut)
+def get_decoded_policy(
+    policy_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PolicyDecodedOut:
+    # Ownership check only — the 404 is deliberately the same as get_policy's,
+    # so this endpoint can't be used to probe which policy IDs exist.
+    _get_owned_policy_or_404(policy_id, db, current_user)
+
+    fields = (
+        db.execute(select(PolicyField).where(PolicyField.policy_document_id == policy_id))
+        .scalars()
+        .all()
+    )
+    coverage_items = (
+        db.execute(select(PolicyCoverageItem).where(PolicyCoverageItem.policy_document_id == policy_id))
+        .scalars()
+        .all()
+    )
+    return PolicyDecodedOut(fields=fields, coverage_items=coverage_items)

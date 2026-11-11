@@ -114,6 +114,13 @@ def process_policy_document(policy_document_id: str) -> dict:
                 )
             )
 
+        if result.insurer_name:
+            policy_document.insurer_name = result.insurer_name
+        if result.plan_name:
+            policy_document.plan_name = result.plan_name
+        if result.policy_number:
+            policy_document.policy_number = result.policy_number
+
         policy_document.status = "ready"
         policy_document.extraction_confidence_overall = result.valid_fraction
         db.commit()

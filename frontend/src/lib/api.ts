@@ -58,6 +58,36 @@ export interface PolicyDocument {
   created_at: string;
 }
 
+export type ConfidenceLabel = "confirmed" | "conditional" | "uncertain";
+
+export interface PolicyField {
+  id: string;
+  field_key: string;
+  field_value: string;
+  confidence_label: ConfidenceLabel;
+  source_page: number | null;
+  source_clause_excerpt: string | null;
+}
+
+export type CoverageItemType = "covered" | "excluded" | "waiting_period" | "sub_limit";
+
+export interface PolicyCoverageItem {
+  id: string;
+  item_type: CoverageItemType;
+  category: string;
+  description: string;
+  waiting_period_days: number | null;
+  sub_limit_amount: number | null;
+  confidence_label: ConfidenceLabel;
+  source_page: number | null;
+  source_clause_excerpt: string | null;
+}
+
+export interface PolicyDecoded {
+  fields: PolicyField[];
+  coverage_items: PolicyCoverageItem[];
+}
+
 export const api = {
   requestOtp: (phoneNumber: string) =>
     request<OTPRequestResponse>("/auth/otp/request", {
@@ -76,6 +106,8 @@ export const api = {
   listPolicies: () => request<PolicyDocument[]>("/policies"),
 
   getPolicy: (id: string) => request<PolicyDocument>(`/policies/${id}`),
+
+  getDecodedPolicy: (id: string) => request<PolicyDecoded>(`/policies/${id}/decoded`),
 
   uploadPolicy: (file: File) => {
     const formData = new FormData();

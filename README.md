@@ -70,9 +70,9 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestones 0 and 1 are done, and Milestone 2's backend pipeline is complete: repo/frontend/backend scaffolds, full database schema, OTP-based auth, file upload/list/get with per-user isolation, and the full ingestion pipeline — async (Celery+Redis) native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings (sentence-transformers) into pgvector, and an Anthropic-backed LLM structuring pass that populates `policy_field`/`policy_coverage_item` with source-cited, confidence-labeled facts. Verified end-to-end through the real worker (not mocks) on native-text, scanned, and realistic multi-section test PDFs, plus a live browser run of the OTP → dashboard flow.
+Milestone 0 and Milestone 1 (Policy Decoder, docs/BUILD_ORDER.md numbering) are functionally complete: repo/frontend/backend scaffolds, full database schema, OTP-based auth, file upload/list/get with per-user isolation, the full ingestion pipeline (async Celery+Redis native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings into pgvector, an Anthropic-backed LLM structuring pass), and a Policy Decoder page (`/dashboard/policies/[id]`) showing coverage/exclusions/waiting periods/sub-limits with confidence-colored badges and expandable source-clause citations. Verified end-to-end through the real worker and a live browser run — not mocks — on native-text, scanned, and realistic multi-section test PDFs.
 
-Not yet built: the frontend Policy Decoder dashboard (the API doesn't expose the extracted fields yet either — see docs/BUILD_ORDER.md), and the manual accuracy audit against real (not synthetic test) policy PDFs that gates trusting this at scale. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
+**What gates moving further:** everything has only been run against synthetic test PDFs generated for development, not real Indian insurer policy wordings — the manual accuracy audit (docs/BUILD_ORDER.md) still needs to happen before trusting this at any real scale. Not yet built: Ask Your Policy AI chat (Milestone 2) and the What-If Claim Simulator (Milestone 3).
 
 ### Demo accounts
 

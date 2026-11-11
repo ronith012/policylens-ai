@@ -49,6 +49,14 @@ STRUCTURING_TOOL_SCHEMA = {
     "input_schema": {
         "type": "object",
         "properties": {
+            # These three map directly onto policy_document columns
+            # (docs/DATABASE_SCHEMA.md), not policy_field rows — they're
+            # document identity/metadata, lower-stakes than a coverage or
+            # financial fact, so (matching the schema's own design) they
+            # don't carry a confidence_label or clause citation.
+            "insurer_name": {"type": "string", "description": "The insurer's name, if stated."},
+            "plan_name": {"type": "string", "description": "The policy/plan's name, if stated."},
+            "policy_number": {"type": "string", "description": "The policy number, if stated."},
             "fields": {
                 "type": "array",
                 "items": {
@@ -117,6 +125,9 @@ class CoverageItemExtraction(BaseModel):
 
 
 class StructuringToolOutput(BaseModel):
+    insurer_name: str | None = None
+    plan_name: str | None = None
+    policy_number: str | None = None
     fields: list[FieldExtraction] = []
     coverage_items: list[CoverageItemExtraction] = []
 
@@ -149,6 +160,9 @@ class StructuringResult:
     # Share of returned facts that passed validation and had a valid
     # clause reference — feeds policy_document.extraction_confidence_overall.
     valid_fraction: float
+    insurer_name: str | None = None
+    plan_name: str | None = None
+    policy_number: str | None = None
 
 
 class LLMClient(Protocol):
@@ -162,13 +176,14 @@ def _build_clause_prompt(clauses: list[Clause]) -> str:
         lines.append(f"[{i}] (page {clause.page_number}, section: {section}) {clause.text}")
     lines.append(
         "\nYou MUST call the record_policy_facts tool exactly once to record every discrete "
-        "fact you can find (sum insured, deductible, co-payment, room rent limit, premium, "
-        "free-look period, covered items, exclusions, waiting periods, sub-limits) — do not "
-        "reply with plain text instead of calling the tool, even if you find nothing (call it "
-        "with empty lists in that case). Reference the clause index each fact came from. If a "
-        "fact is conditional on something stated in the clause, use confidence_label='conditional' "
-        "and say so in the description. If the clause is unclear or ambiguous, use 'uncertain'. "
-        "Do not invent facts not present in the clauses."
+        "fact you can find: insurer_name/plan_name/policy_number if stated anywhere, plus "
+        "sum insured, deductible, co-payment, room rent limit, premium, free-look period, "
+        "covered items, exclusions, waiting periods, and sub-limits — do not reply with plain "
+        "text instead of calling the tool, even if you find nothing (call it with empty lists "
+        "and omitted identity fields in that case). Reference the clause index each fact came "
+        "from. If a fact is conditional on something stated in the clause, use "
+        "confidence_label='conditional' and say so in the description. If the clause is unclear "
+        "or ambiguous, use 'uncertain'. Do not invent facts not present in the clauses."
     )
     return "\n".join(lines)
 
@@ -219,7 +234,14 @@ def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult
         )
 
     valid_fraction = (len(fields) + len(coverage_items)) / total if total else 1.0
-    return StructuringResult(fields=fields, coverage_items=coverage_items, valid_fraction=valid_fraction)
+    return StructuringResult(
+        fields=fields,
+        coverage_items=coverage_items,
+        valid_fraction=valid_fraction,
+        insurer_name=parsed.insurer_name,
+        plan_name=parsed.plan_name,
+        policy_number=parsed.policy_number,
+    )
 
 
 class AnthropicLLMClient:

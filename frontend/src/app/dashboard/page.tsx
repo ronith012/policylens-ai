@@ -85,8 +85,8 @@ export default function DashboardPage() {
           {uploading && <p className="mt-2 text-sm text-muted-foreground">Uploading...</p>}
           {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
           <p className="mt-3 text-xs text-muted-foreground">
-            PDF or photo, up to 25MB. Decoding (coverage, exclusions, waiting periods) isn&apos;t built yet —
-            this upload step is the current foundation milestone.
+            PDF or photo, up to 25MB. Decoding runs in the background — click a policy below once it shows
+            &quot;Ready&quot; to see coverage, exclusions, and waiting periods.
           </p>
         </CardContent>
       </Card>
@@ -98,7 +98,11 @@ export default function DashboardPage() {
       ) : (
         <div className="space-y-3">
           {policies.map((policy) => (
-            <Card key={policy.id}>
+            <Card
+              key={policy.id}
+              className="cursor-pointer transition-colors hover:bg-muted/50"
+              onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
+            >
               <CardContent className="flex items-center justify-between py-4">
                 <div>
                   <p className="font-medium">{policy.plan_name ?? "Untitled policy"}</p>

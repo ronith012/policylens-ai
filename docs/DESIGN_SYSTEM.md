@@ -47,7 +47,9 @@ Every AI-generated statement component (decoder field, chat answer, simulator st
 This is an architectural requirement, not just a style guide entry: no page may render AI-derived text without going through `ClauseCitation` (see TRD §6 and the AI Guardrails doc).
 
 ### 4.2 `CoverageStatusBadge`
-Pill component: Covered (success) / Excluded (danger) / Conditional (warning) / Waiting Period Active (warning, with days-remaining) / Uncertain (uncertain color). Icon + label, never color-only (accessibility).
+Pill component: Covered (success) / Excluded (danger) / Conditional (warning) / Waiting Period Active (warning, with days-remaining) / Sub-limit (warning, with the limit amount) / Uncertain (uncertain color). Icon + label, never color-only (accessibility).
+
+Priority order when more than one applies: `confidence_label='uncertain'` always wins and forces the uncertain color, regardless of `item_type` — never let a sub-limit or exclusion render in danger/success color when the extraction itself is unverified. Below that, `item_type` sets the base color (covered=success, excluded=danger, waiting_period/sub_limit=warning), and `confidence_label='conditional'` forces warning on a covered/excluded item specifically (waiting_period/sub_limit are already warning by default).
 
 ### 4.3 `PolicyDashboardCard`
 Summary card per policy: insurer, plan, sum insured, premium, renewal date, overall extraction-confidence indicator (if low, shows the "verify highlighted sections" banner from TRD §3).
