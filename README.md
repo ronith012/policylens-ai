@@ -76,7 +76,9 @@ The accuracy audit ran against 8 real policy documents from 8 different Indian i
 
 Milestone 2 (Ask Your Policy AI) is also done: a chat endpoint hard-scoped to one policy at a time (`app/services/rag.py`), with citation rendering and a genuine "not addressed in your policy" state — verified live in-browser to correctly refuse off-topic questions and to never leak one policy's clauses into another's answer. A small eval set lives in `backend/tests/eval/`.
 
-Not yet built: the What-If Claim Simulator (Milestone 3).
+Milestone 3 (What-If Claim Simulator) is also done: a deterministic rules engine (`app/services/simulator.py`, zero LLM in the payout math, 16 passing unit tests) with a results page showing the estimated payable amount, a collapsible calculation trace with source citations, and the required disclaimer. Dogfooded against a real document (UIIC) — correctly zeroed a confirmed maternity exclusion, correctly computed calendar-accurate waiting-period clearance, and correctly flagged a conditional sub-limit as a warning rather than silently dropping it (a real bug dogfooding caught and fixed).
+
+All three core MVP milestones (Policy Decoder, Ask Your Policy AI, What-If Simulator) now have a working vertical slice. What's left before a real beta: the full ground-truth precision/recall computation across all extracted facts (only a verified sample exists), dogfooding the simulator against more than one document, and the controlled beta launch itself (Phase 5 of the roadmap).
 
 ### Demo accounts
 

@@ -108,6 +108,38 @@ export interface ChatMessage {
   created_at: string;
 }
 
+export interface SimulationRequest {
+  scenario_text: string;
+  bill_amount: string;
+  sum_insured: string;
+  deductible?: string;
+  co_pay_pct?: string;
+  policy_start_date?: string | null;
+  room_rent_cap_pct?: string | null;
+  room_rent_per_day?: string | null;
+  room_type?: string | null;
+}
+
+export interface SimulationTraceStep {
+  label: string;
+  detail: string;
+  confidence_label: ConfidenceLabel | null;
+  source_page: number | null;
+  source_clause_excerpt: string | null;
+}
+
+export interface SimulationResult {
+  id: string;
+  scenario_text: string;
+  matched_category: string | null;
+  estimated_bill_amount: string;
+  estimated_payable_amount: string;
+  estimated_out_of_pocket: string;
+  has_unresolved_warning: boolean;
+  calculation_trace: SimulationTraceStep[];
+  created_at: string;
+}
+
 export const api = {
   requestOtp: (phoneNumber: string) =>
     request<OTPRequestResponse>("/auth/otp/request", {
@@ -143,4 +175,13 @@ export const api = {
     formData.append("file", file);
     return request<PolicyDocument>("/policies", { method: "POST", body: formData });
   },
+
+  runSimulation: (policyId: string, payload: SimulationRequest) =>
+    request<SimulationResult>(`/policies/${policyId}/simulate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  listSimulations: (policyId: string) => request<SimulationResult[]>(`/policies/${policyId}/simulate`),
 };

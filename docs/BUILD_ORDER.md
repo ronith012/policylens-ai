@@ -25,11 +25,13 @@ Principle: build the trust/traceability infrastructure before any feature that d
 - [x] Build the eval set (TRD §9) from real user questions gathered during internal testing — `backend/tests/eval/` (4 cases; run manually with `python tests/eval/run_policy_qa_eval.py`, not CI/pytest, since it calls the real LLM). One case tracks a known retrieval-recall limitation (top-k=8 missed a document's specific clause once) where the model's honest "can't fully answer" response is itself the correct, passing behavior — not something to silently fix by loosening the test.
 
 ## Milestone 3 — What-If Claim Simulator (Week 7–10)
-- [ ] Rules engine implementation (pure functions, no LLM in the hot path) per TRD §5.
-- [ ] Table-driven unit tests against real policy scenarios — build this test suite *alongside* the engine, not after.
-- [ ] Simulator UI: category selector, bill input, `SimulatorResultPanel` with trace and disclaimer.
-- [ ] `claim_simulation` persistence + history view.
-- [ ] Internal dogfooding: run every team member's own (or a friend/family's, with consent) real policy through the simulator and sanity-check against the actual policy wording before any external user sees this feature.
+- [x] Rules engine implementation (pure functions, no LLM in the hot path) per TRD §5 — `app/services/simulator.py`. The one LLM touchpoint (mapping free text like "knee surgery" to a category) lives entirely outside the engine and never influences the payout math.
+- [x] Table-driven unit tests against real policy scenarios — 16 tests covering confirmed vs. conditional exclusions (a conditional exclusion can never be auto-resolved either way — the engine can't evaluate a natural-language condition like "unless necessitated by an accident"), calendar-month waiting-period arithmetic against the real policy start date (not the approximate `waiting_period_days` field), sub-limit capping, room-rent proportionate deduction, deductible/co-pay ordering, and a regression guard proving "36 months" and "3 years" land on the identical result.
+- [x] Simulator UI: `SimulatorResultPanel` (large payable amount, collapsible "Why this number" trace with per-step source citations and confidence badges, persistent disclaimer, a distinct unresolved-warning banner) and the scenario-input page, linked from the Policy Decoder.
+- [x] `claim_simulation` persistence + history view (`GET /policies/{id}/simulate` lists past scenarios on the same page).
+- [x] Added `treatment_category_id` to `policy_coverage_item` (nullable) and seeded 18 real, evidence-based categories from the ground-truth corpus so the simulator can look up a policy's own exclusions/waiting-periods/sub-limits without string-matching inconsistent clause wording across insurers.
+- [x] Internal dogfooding against a real document (UIIC, re-extracted to backfill category tagging): a confirmed maternity exclusion correctly zeroes the payout; a cataract claim on an old-enough policy correctly clears its waiting period with the calendar-accurate date shown; a cataract claim on a recent policy correctly flags the waiting period as still possibly active (conditional, since it only applies to certain plan tiers). Dogfooding caught and fixed a real gap: conditional sub-limits were being silently dropped instead of surfaced as a warning — see the simulator's own git history for the fix and regression test.
+- [ ] Still open: dogfooding only covered one document (UIIC) in depth; the other 7 re-extracted documents' category tagging hasn't been spot-checked the same way, and no one has yet run their *own* real policy through this end-to-end (the PRD's literal dogfooding ask).
 
 ## Milestone 4 — Validation Launch (Week 10–12)
 - [ ] Ship to the 50–100 policyholder validation cohort (PRD §9).

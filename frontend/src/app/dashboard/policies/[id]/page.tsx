@@ -131,9 +131,14 @@ export default function PolicyDecoderPage() {
         </div>
         <div className="flex items-center gap-3">
           {(policy.status === "ready" || policy.status === "processing") && (
-            <Button variant="outline" onClick={() => router.push(`/dashboard/policies/${policy.id}/chat`)}>
-              Ask Your Policy AI
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => router.push(`/dashboard/policies/${policy.id}/simulate`)}>
+                What-If Simulator
+              </Button>
+              <Button variant="outline" onClick={() => router.push(`/dashboard/policies/${policy.id}/chat`)}>
+                Ask Your Policy AI
+              </Button>
+            </>
           )}
           <PolicyStatusBadge status={policy.status} />
         </div>

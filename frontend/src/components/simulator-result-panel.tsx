@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ConfidenceLabel, SimulationResult, SimulationTraceStep } from "@/lib/api";
+
+const CONFIDENCE_CONFIG: Record<ConfidenceLabel, { label: string; className: string }> = {
+  confirmed: { label: "Confirmed", className: "bg-success text-success-foreground" },
+  conditional: { label: "Conditional", className: "bg-warning text-warning-foreground" },
+  uncertain: { label: "Uncertain — verify", className: "bg-uncertain text-uncertain-foreground" },
+};
+
+function formatRupees(value: string): string {
+  const n = Number(value);
+  return Number.isFinite(n) ? `₹${n.toLocaleString("en-IN")}` : value;
+}
+
+function TraceRow({ step }: { step: SimulationTraceStep }) {
+  const [expanded, setExpanded] = useState(false);
+  const confidence = step.confidence_label ? CONFIDENCE_CONFIG[step.confidence_label] : null;
+
+  return (
+    <div className="space-y-1.5 border-b border-border py-3 last:border-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">{step.label}</p>
+          <p className="text-sm text-muted-foreground">{step.detail}</p>
+        </div>
+        {confidence && <Badge className={`shrink-0 ${confidence.className}`}>{confidence.label}</Badge>}
+      </div>
+      {step.source_clause_excerpt && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="text-xs text-primary underline-offset-2 hover:underline"
+          >
+            {expanded ? "Hide source clause" : `View source clause${step.source_page ? ` (page ${step.source_page})` : ""}`}
+          </button>
+          {expanded && (
+            <blockquote className="mt-1 rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              {step.source_clause_excerpt}
+            </blockquote>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SimulatorResultPanel({ result }: { result: SimulationResult }) {
+  const [traceOpen, setTraceOpen] = useState(result.has_unresolved_warning);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          {result.matched_category ? `Scenario: ${result.matched_category}` : `Scenario: "${result.scenario_text}"`}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Persistent, non-dismissible — docs/DESIGN_SYSTEM.md §4.4 */}
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+          Illustrative estimate only. Not a guaranteed insurer decision.
+        </div>
+
+        {result.has_unresolved_warning && (
+          <div className="rounded-md border border-uncertain/40 bg-uncertain/10 px-3 py-2 text-xs text-foreground">
+            Part of this estimate depends on a condition we can&apos;t verify automatically — see &quot;Why this
+            number&quot; below before relying on it.
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-8">
+          <div>
+            <p className="text-xs text-muted-foreground">Estimated payable amount</p>
+            <p className="text-3xl font-semibold tabular-nums">{formatRupees(result.estimated_payable_amount)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Your estimated out-of-pocket</p>
+            <p className="text-xl font-medium tabular-nums text-muted-foreground">
+              {formatRupees(result.estimated_out_of_pocket)}
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <button
+            type="button"
+            onClick={() => setTraceOpen((v) => !v)}
+            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+          >
+            {traceOpen ? "Hide why this number" : "Why this number?"}
+          </button>
+          {traceOpen && (
+            <div className="mt-2">
+              {result.calculation_trace.map((step, i) => (
+                <TraceRow key={i} step={step} />
+              ))}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
