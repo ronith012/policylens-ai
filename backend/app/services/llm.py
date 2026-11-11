@@ -15,6 +15,7 @@ Wrapped behind the LLMClient protocol so a provider swap (OpenAI, etc.)
 never touches the ingestion task that calls it.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -23,6 +24,8 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import settings
 from app.models.policy import CONFIDENCE_LABELS
 from app.services.clause_segmentation import Clause
+
+logger = logging.getLogger(__name__)
 
 STRUCTURING_TOOL_NAME = "record_policy_facts"
 
@@ -258,13 +261,36 @@ class AnthropicLLMClient:
         # tool — the prompt itself instructs it to always call the tool,
         # and _validate_and_resolve treats a missing tool_use block as an
         # empty (not fabricated) result rather than erroring.
-        response = self._client.messages.create(
+        #
+        # max_tokens is set high (not a cost lever — raising the ceiling
+        # doesn't make the model generate more, it just stops it being
+        # truncated mid-output). Found via the accuracy audit: with the
+        # old 4096 limit, every real policy document hit stop_reason=
+        # "max_tokens" partway through `coverage_items`, silently
+        # producing 0 coverage items across all 8 real test documents
+        # while `fields` (which the schema lists first) came through fine.
+        #
+        # Streaming (not .create()) is required here: the SDK refuses a
+        # non-streaming call whose max_tokens is large enough that the
+        # request could plausibly run past 10 minutes — found by this
+        # same audit, right after raising max_tokens above.
+        with self._client.messages.stream(
             model=settings.llm_model,
-            max_tokens=4096,
+            max_tokens=32000,
             tools=[STRUCTURING_TOOL_SCHEMA],
             tool_choice={"type": "auto"},
             messages=[{"role": "user", "content": _build_clause_prompt(clauses)}],
-        )
+        ) as stream:
+            response = stream.get_final_message()
+
+        if response.stop_reason == "max_tokens":
+            logger.warning(
+                "LLM structuring response was truncated at max_tokens even at the raised "
+                "ceiling — this document likely has far more clauses than usual. Returning "
+                "an empty result rather than risk silently-partial data (see docs/BUILD_ORDER.md "
+                "accuracy audit notes)."
+            )
+            return StructuringResult(fields=[], coverage_items=[], valid_fraction=0.0)
 
         for block in response.content:
             if block.type == "tool_use" and block.name == STRUCTURING_TOOL_NAME:
