@@ -20,14 +20,17 @@ This machine runs Postgres natively via Homebrew rather than Docker (Docker Desk
 ### Database (native Homebrew path, matches this machine's current setup)
 
 ```bash
-brew install postgresql@17 pgvector
+brew install postgresql@17 pgvector redis tesseract
 brew services start postgresql@17
+brew services start redis
 createdb policylens_dev
 psql policylens_dev -c "CREATE EXTENSION IF NOT EXISTS vector;"
 psql policylens_dev -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
 ```
 
 pgvector's Homebrew bottle is built against Postgres 17/18, not 16 — if you have `postgresql@16` running, stop it first (`brew services stop postgresql@16`) or the `vector` extension won't load.
+
+Redis is the Celery broker for the ingestion pipeline (Milestone 2); Tesseract is the local OCR engine for scanned/photographed policies (`eng` language data only — `brew install tesseract-lang` for others).
 
 ### Database (Docker path, alternative)
 
@@ -48,6 +51,13 @@ uvicorn app.main:app --reload --port 8000
 
 Health check: `curl http://localhost:8000/health`
 
+In a second terminal, start the ingestion worker (OCR/extraction/embedding runs here, not in the API process):
+
+```bash
+cd backend && source .venv/bin/activate
+celery -A app.workers.celery_app worker --loglevel=info -Q ingestion
+```
+
 ### Frontend
 
 ```bash
@@ -60,9 +70,9 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestone 0 (Foundations) and the first slice of Milestone 1 are done: repo, frontend/backend scaffolds, full database schema, OTP-based auth (JWT, no SMS provider wired up yet — dev mode returns the code in the API response), and file upload/list/get with per-user isolation enforced. Verified end-to-end via curl and a live browser run of the OTP → dashboard flow.
+Milestone 0 (Foundations) and most of Milestone 1 are done: repo, frontend/backend scaffolds, full database schema, OTP-based auth (JWT, no SMS provider wired up yet — dev mode returns the code in the API response), file upload/list/get with per-user isolation, and the first half of the ingestion pipeline — async (Celery+Redis) native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, and local offline embeddings (sentence-transformers) into pgvector. Verified end-to-end through the real worker on both a native-text and a scanned-only test PDF, plus a live browser run of the OTP → dashboard flow.
 
-Not yet built: the ingestion pipeline (OCR, clause extraction, embeddings — Milestone 2), so uploaded policies stay at `status=uploaded` with no decoding. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
+**Blocked on a decision:** the pipeline intentionally stops before the LLM structuring pass (the step that would populate `policy_field`/`policy_coverage_item` with sum insured, exclusions, waiting periods, etc.) because no `LLM_PROVIDER`/`LLM_API_KEY` is configured — see `app/workers/ingestion.py`. Nothing fabricates extracted facts in the meantime; uploaded policies sit at `status=processing`. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
 
 ### Demo accounts
 

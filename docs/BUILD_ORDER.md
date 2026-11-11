@@ -12,7 +12,9 @@ Principle: build the trust/traceability infrastructure before any feature that d
 
 ## Milestone 1 — Policy Decoder (Week 3–5)
 - [x] File upload endpoint → local storage → `policy_document` row (`status=uploaded`). List/get endpoints done; ownership enforced (verified: cross-user isolation, unauthenticated-request rejection, wrong-file-type rejection).
-- [ ] Background job: native text extraction → OCR fallback → clause segmentation.
+- [x] Background job (Celery+Redis): native text extraction → OCR fallback (local Tesseract) → clause/section segmentation. Verified end-to-end on both a native-text and a scanned-only test PDF, through the real async worker, not a mock.
+- [x] Clause embedding → pgvector, via a local offline model (`all-MiniLM-L6-v2`, no API key needed) — see docs/TRD.md stack table.
+- [ ] **Blocked on a decision: which LLM provider/model to use for the structuring pass.** The pipeline runs up to this point and then deliberately stops (`policy_document.status` stays `processing`, nothing is fabricated) — see `app/workers/ingestion.py`. Needs an `LLM_PROVIDER` + `LLM_API_KEY` to proceed.
 - [ ] LLM structuring pass against fixed schema → populate `policy_field` and `policy_coverage_item`, every row with `source_ref` + `confidence_label`.
 - [ ] Frontend: upload flow, processing state, Policy Decoder Dashboard using `ClauseCitation` and `CoverageStatusBadge` components.
 - [ ] Manual accuracy audit on a seed set of 10–15 real Indian health policy PDFs (mix of insurers, native + scanned) before moving on — this gates Milestone 2.

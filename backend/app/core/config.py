@@ -12,10 +12,18 @@ class Settings(BaseSettings):
     object_storage_bucket: str | None = None
     redis_url: str = "redis://localhost:6379/0"
 
+    # Wrapped behind an internal LLMClient interface — see app/services/llm.py.
+    # Unset until a provider/key is actually configured; the structuring
+    # pass fails loudly rather than fabricating extracted facts.
     llm_provider: str = "unset"
     llm_api_key: str | None = None
-    embedding_model: str = "unset"
-    embedding_dimensions: int = 1536
+    llm_model: str = "unset"
+
+    # Local, offline embedding model (sentence-transformers) — no API key
+    # needed for MVP scale. Swap to a hosted embedding API behind the same
+    # interface (app/services/embeddings.py) later if quality/scale demands it.
+    embedding_model: str = "all-MiniLM-L6-v2"
+    embedding_dimensions: int = 384
 
     # OTP-based auth (no passwords, per docs/TRD.md §2)
     jwt_secret: str = "dev-only-insecure-secret-change-me"

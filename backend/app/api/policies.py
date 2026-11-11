@@ -10,6 +10,7 @@ from app.models.policy import PolicyDocument
 from app.models.user import User
 from app.schemas.policy import PolicyDocumentOut
 from app.services.storage import StorageClient, get_storage_client
+from app.workers.ingestion import process_policy_document
 
 router = APIRouter(prefix="/policies", tags=["policies"])
 
@@ -48,9 +49,10 @@ def upload_policy(
     db.commit()
     db.refresh(policy_document)
 
-    # Extraction pipeline (OCR, clause segmentation, LLM structuring) is
-    # Milestone 2 — docs/BUILD_ORDER.md. This endpoint's job ends at
-    # "uploaded"; nothing here fakes a "processing"/"ready" transition.
+    # Async per docs/TRD.md §3 — this request returns immediately with
+    # status="uploaded"; the Celery worker takes it from there.
+    process_policy_document.delay(str(policy_document.id))
+
     return policy_document
 
 

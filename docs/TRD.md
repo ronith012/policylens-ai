@@ -35,7 +35,8 @@
 | Database | PostgreSQL | Relational integrity for policies, users, claims |
 | Vector store | pgvector (same Postgres instance) | Avoid a second datastore at MVP scale |
 | Document parsing | OCR (e.g., cloud OCR API) + PDF text extraction (fallback order: native text layer → OCR) | Policies are often native-text PDFs; OCR only when scanned/photographed |
-| LLM | RAG over an LLM provider (model-agnostic interface; pin version in config, not hardcoded in business logic) | Avoid vendor lock-in; wrap behind an internal `LLMClient` interface |
+| LLM (structuring + chat) | RAG over an LLM provider (model-agnostic interface; pin version in config, not hardcoded in business logic). **Not yet configured** — Milestone 2's structuring pass is implemented up to this boundary and stops there rather than fabricating output. | Avoid vendor lock-in; wrap behind an internal `LLMClient` interface |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (local, offline, 384-dim), via `app/services/embeddings.py` | No API key needed at MVP scale/cost; swap to a hosted embedding API behind the same interface later only if retrieval quality demands it |
 | Auth | OTP-based phone/email login (no passwords) | Matches recommended stack; lower friction for first-time users |
 | File storage | Object storage (S3-compatible) for original PDFs/images | Never store originals in Postgres |
 | Hosting | Containerized backend + managed Postgres; frontend on a static/edge host | Standard, swappable |
