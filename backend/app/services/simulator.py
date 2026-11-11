@@ -193,6 +193,16 @@ def simulate_claim(inputs: SimulationInput) -> SimulationResult:
             )
 
     # --- 3. Sub-limit cap ---
+    # Same asymmetry as exclusions/waiting periods: only a *confirmed*
+    # sub-limit is deterministically applied as a hard cap. A
+    # conditional one (e.g. "applicable only for Gold/Senior Citizen
+    # plans" — exactly UIIC's real cataract sub-limit) can't be
+    # resolved without knowing which plan the user has, so it must
+    # still surface as a warning rather than being silently dropped —
+    # found via dogfooding: the first version of this function ignored
+    # conditional sub-limits entirely, which under-informed the user
+    # without actually being wrong (never overstated the payout, just
+    # underexplained it).
     effective_cap = inputs.sum_insured
     confirmed_sub_limit = next(
         (s for s in inputs.sub_limits if s.confidence_label == CONFIRMED and s.sub_limit_amount is not None), None
@@ -208,6 +218,19 @@ def simulate_claim(inputs: SimulationInput) -> SimulationResult:
                 source_clause_excerpt=confirmed_sub_limit.source_clause_excerpt,
             )
         )
+    else:
+        for sub_limit in inputs.sub_limits:
+            if sub_limit.confidence_label in (CONDITIONAL, UNCERTAIN):
+                has_unresolved_warning = True
+                trace.append(
+                    TraceStep(
+                        label="Possible sub-limit — check the condition",
+                        detail=f"A lower cap may apply depending on your specific situation: {sub_limit.description}",
+                        confidence_label=sub_limit.confidence_label,
+                        source_page=sub_limit.source_page,
+                        source_clause_excerpt=sub_limit.source_clause_excerpt,
+                    )
+                )
 
     payable = min(inputs.bill_amount, effective_cap)
     trace.append(

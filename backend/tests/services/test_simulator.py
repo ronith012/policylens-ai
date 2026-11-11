@@ -201,6 +201,30 @@ class TestSubLimits:
         )
         assert result.payable_amount == Decimal(20_000)
 
+    def test_conditional_sub_limit_warns_but_does_not_cap(self):
+        # Regression guard: found via dogfooding against UIIC's real
+        # cataract sub-limit, which is conditional ("applicable only
+        # for Gold and Senior Citizen plans") — it must not be silently
+        # dropped, but also must not be force-applied as a hard cap.
+        result = simulate_claim(
+            base_input(
+                bill_amount=Decimal(60_000),
+                sub_limits=[
+                    CoverageFact(
+                        category="cataract",
+                        description="Capped at ₹40,000, Gold/Senior Citizen plans only.",
+                        confidence_label="conditional",
+                        source_page=3,
+                        source_clause_excerpt="...",
+                        sub_limit_amount=Decimal(40_000),
+                    )
+                ],
+            )
+        )
+        assert result.payable_amount == Decimal(60_000)  # not force-capped
+        assert result.has_unresolved_warning
+        assert any("check the condition" in step.label.lower() for step in result.trace)
+
 
 class TestRoomRentProportionateDeduction:
     def test_room_rent_within_limit_no_deduction(self):
