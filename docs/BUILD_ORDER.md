@@ -5,13 +5,13 @@
 Principle: build the trust/traceability infrastructure before any feature that depends on it. The `ClauseCitation` contract and the `policy_field` / `policy_coverage_item` data model are foundational — nothing else works correctly without them, so they come first even though they're not a "visible feature."
 
 ## Milestone 0 — Foundations (Week 1–2)
-- [ ] Repo scaffold: Next.js frontend, FastAPI backend, Postgres+pgvector, object storage bucket.
-- [ ] Auth: OTP login (phone number), session management.
-- [ ] Database migrations for `users`, `policy_document`, `policy_field`, `policy_coverage_item`, `treatment_category` (seed controlled vocabulary).
-- [ ] `.cursorrules` / AI guardrails in place (this repo's AI_GUARDRAILS.md) before any feature code is written by an AI pair-programmer.
+- [x] Repo scaffold: Next.js frontend, FastAPI backend, Postgres+pgvector. (Object storage is a local-filesystem stand-in for now — see `backend/app/services/storage.py` — swap for S3 when `OBJECT_STORAGE_BUCKET` is set; not yet needed at MVP scale.)
+- [x] Auth: OTP login (phone number), JWT session issuance. (No real SMS provider wired up yet — dev mode returns the code directly in the API response; must be replaced before any non-local deployment.)
+- [x] Database migrations for `users`, `policy_document`, `policy_field`, `policy_coverage_item`, `treatment_category`, plus the rest of the schema and `otp_challenge`. Seeding the `treatment_category` controlled vocabulary is still pending (needed for Milestone 5, not blocking Milestone 1).
+- [x] `.cursorrules` / AI guardrails in place before any feature code was written.
 
 ## Milestone 1 — Policy Decoder (Week 3–5)
-- [ ] File upload endpoint → object storage → `policy_document` row (`status=uploaded`).
+- [x] File upload endpoint → local storage → `policy_document` row (`status=uploaded`). List/get endpoints done; ownership enforced (verified: cross-user isolation, unauthenticated-request rejection, wrong-file-type rejection).
 - [ ] Background job: native text extraction → OCR fallback → clause segmentation.
 - [ ] LLM structuring pass against fixed schema → populate `policy_field` and `policy_coverage_item`, every row with `source_ref` + `confidence_label`.
 - [ ] Frontend: upload flow, processing state, Policy Decoder Dashboard using `ClauseCitation` and `CoverageStatusBadge` components.

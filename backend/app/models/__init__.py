@@ -1,4 +1,5 @@
 from app.models.chat import ChatMessage, ChatSession
+from app.models.otp import OTPChallenge
 from app.models.policy import (
     PolicyClauseEmbedding,
     PolicyComparison,
@@ -12,6 +13,7 @@ from app.models.user import User
 
 __all__ = [
     "User",
+    "OTPChallenge",
     "PolicyDocument",
     "PolicyField",
     "PolicyCoverageItem",

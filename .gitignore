@@ -5,6 +5,9 @@ backend/__pycache__/
 *.pyc
 backend/.env
 backend/*.egg-info/
+# Local filesystem stand-in for the object storage bucket (app/services/storage.py)
+# — uploaded policy documents must never be committed. See .cursorrules §5.
+backend/storage/
 
 # --- Frontend (Next.js) ---
 frontend/node_modules/

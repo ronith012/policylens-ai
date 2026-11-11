@@ -60,4 +60,10 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestone 0 (Foundations) in progress: repo, frontend/backend scaffolds, database schema and initial migration are in place (see `backend/alembic/versions/`). Auth, file upload, and the ingestion pipeline are not yet built — see [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
+Milestone 0 (Foundations) and the first slice of Milestone 1 are done: repo, frontend/backend scaffolds, full database schema, OTP-based auth (JWT, no SMS provider wired up yet — dev mode returns the code in the API response), and file upload/list/get with per-user isolation enforced. Verified end-to-end via curl and a live browser run of the OTP → dashboard flow.
+
+Not yet built: the ingestion pipeline (OCR, clause extraction, embeddings — Milestone 2), so uploaded policies stay at `status=uploaded` with no decoding. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
+
+### Demo accounts
+
+No seed users — sign in with any phone number via `/login`; in development the OTP code is returned directly in the API response (`debug_code`) since no SMS provider is configured.

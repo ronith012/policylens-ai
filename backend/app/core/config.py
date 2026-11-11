@@ -17,5 +17,17 @@ class Settings(BaseSettings):
     embedding_model: str = "unset"
     embedding_dimensions: int = 1536
 
+    # OTP-based auth (no passwords, per docs/TRD.md §2)
+    jwt_secret: str = "dev-only-insecure-secret-change-me"
+    jwt_algorithm: str = "HS256"
+    jwt_expires_minutes: int = 60 * 24 * 7
+    otp_expires_minutes: int = 5
+
+    # Local filesystem stands in for S3-compatible object storage until
+    # OBJECT_STORAGE_BUCKET is configured — see app/services/storage.py.
+    local_storage_dir: str = "storage"
+
+    cors_origins: list[str] = ["http://localhost:3000"]
+
 
 settings = Settings()
