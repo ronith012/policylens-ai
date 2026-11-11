@@ -1,19 +1,19 @@
 """The async ingestion pipeline (docs/TRD.md §3): upload -> extraction ->
-clause segmentation -> embedding -> (LLM structuring, not yet wired up).
+clause segmentation -> embedding -> LLM structuring.
 
-Deliberately stops short of the LLM structuring pass: there is no
-LLM_PROVIDER/LLM_API_KEY configured yet (app/core/config.py), and this
-task must never fabricate policy_field/policy_coverage_item rows to
-make the pipeline look complete. See the `status` handling below.
+If no LLM provider is configured, the task stops after embedding rather
+than fabricating policy_field/policy_coverage_item rows — see the
+`status` handling below.
 """
 
 import logging
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.policy import PolicyClauseEmbedding, PolicyDocument
+from app.models.policy import PolicyClauseEmbedding, PolicyCoverageItem, PolicyDocument, PolicyField
 from app.services.clause_segmentation import segment_pages_into_clauses
 from app.services.embeddings import embed_texts
+from app.services.llm import get_llm_client
 from app.services.text_extraction import extract_image_page, extract_pdf_pages
 from app.workers.celery_app import celery_app
 
@@ -63,11 +63,9 @@ def process_policy_document(policy_document_id: str) -> dict:
 
         # The LLM structuring pass (docs/TRD.md §3 step 3) populates
         # policy_field / policy_coverage_item with source-cited,
-        # confidence-labeled facts. It needs a real LLM provider — see
-        # app/services/llm.py — which is not configured in this
-        # environment. Leaving status at "processing" is the honest
-        # state: extraction/segmentation/embedding succeeded, but the
-        # document is not yet decoded, and the UI must not claim it is.
+        # confidence-labeled facts. Leaving status at "processing" (never
+        # "ready") is the honest state when it can't run: extraction/
+        # segmentation/embedding succeeded, but the document isn't decoded.
         if settings.llm_provider == "unset":
             logger.info(
                 "process_policy_document: %s — clauses extracted and embedded "
@@ -78,11 +76,54 @@ def process_policy_document(policy_document_id: str) -> dict:
             )
             return {"status": "processing", "clauses_extracted": len(clauses), "structuring": "skipped_no_llm_provider"}
 
-        # TODO (Milestone 2, pending LLM provider decision): run the
-        # structuring pass here, populate policy_field/policy_coverage_item
-        # with source_page/source_clause_excerpt/confidence_label on every
-        # row, then set policy_document.status = "ready".
-        raise NotImplementedError("LLM structuring pass not yet implemented")
+        try:
+            llm_client = get_llm_client()
+            result = llm_client.structure_policy_facts(clauses)
+        except Exception:
+            # An LLM/network failure is not the same as "nothing to extract" —
+            # leave status at processing so a retry (Milestone 3+) can pick
+            # this back up, rather than silently marking it ready with
+            # nothing in it, or failed as if the document itself were bad.
+            logger.exception("process_policy_document: structuring pass failed for %s", policy_document_id)
+            return {"status": "processing", "clauses_extracted": len(clauses), "structuring": "error"}
+
+        for field in result.fields:
+            db.add(
+                PolicyField(
+                    policy_document_id=policy_document.id,
+                    field_key=field.field_key,
+                    field_value=field.field_value,
+                    confidence_label=field.confidence_label,
+                    source_page=field.source_page,
+                    source_clause_excerpt=field.source_clause_excerpt,
+                )
+            )
+
+        for item in result.coverage_items:
+            db.add(
+                PolicyCoverageItem(
+                    policy_document_id=policy_document.id,
+                    item_type=item.item_type,
+                    category=item.category,
+                    description=item.description,
+                    waiting_period_days=item.waiting_period_days,
+                    sub_limit_amount=item.sub_limit_amount,
+                    confidence_label=item.confidence_label,
+                    source_page=item.source_page,
+                    source_clause_excerpt=item.source_clause_excerpt,
+                )
+            )
+
+        policy_document.status = "ready"
+        policy_document.extraction_confidence_overall = result.valid_fraction
+        db.commit()
+
+        return {
+            "status": "ready",
+            "clauses_extracted": len(clauses),
+            "fields_extracted": len(result.fields),
+            "coverage_items_extracted": len(result.coverage_items),
+        }
 
     finally:
         db.close()

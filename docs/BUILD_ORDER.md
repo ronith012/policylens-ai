@@ -14,10 +14,9 @@ Principle: build the trust/traceability infrastructure before any feature that d
 - [x] File upload endpoint → local storage → `policy_document` row (`status=uploaded`). List/get endpoints done; ownership enforced (verified: cross-user isolation, unauthenticated-request rejection, wrong-file-type rejection).
 - [x] Background job (Celery+Redis): native text extraction → OCR fallback (local Tesseract) → clause/section segmentation. Verified end-to-end on both a native-text and a scanned-only test PDF, through the real async worker, not a mock.
 - [x] Clause embedding → pgvector, via a local offline model (`all-MiniLM-L6-v2`, no API key needed) — see docs/TRD.md stack table.
-- [ ] **Blocked on a decision: which LLM provider/model to use for the structuring pass.** The pipeline runs up to this point and then deliberately stops (`policy_document.status` stays `processing`, nothing is fabricated) — see `app/workers/ingestion.py`. Needs an `LLM_PROVIDER` + `LLM_API_KEY` to proceed.
-- [ ] LLM structuring pass against fixed schema → populate `policy_field` and `policy_coverage_item`, every row with `source_ref` + `confidence_label`.
-- [ ] Frontend: upload flow, processing state, Policy Decoder Dashboard using `ClauseCitation` and `CoverageStatusBadge` components.
-- [ ] Manual accuracy audit on a seed set of 10–15 real Indian health policy PDFs (mix of insurers, native + scanned) before moving on — this gates Milestone 2.
+- [x] LLM structuring pass against a forced-tool JSON schema (Anthropic, `claude-sonnet-5-5`) → populates `policy_field` and `policy_coverage_item`. Every row's source is resolved from our own clause data (page + exact excerpt), never from the model's own text, and `confidence_label` is validated against the closed enum — see `app/services/llm.py`. Verified on a realistic multi-section test policy: correctly extracted sum insured/deductible/co-pay/room-rent, and correctly distinguished `confirmed` vs. `conditional` facts (e.g. the 61+-age co-pay and the accident-exception exclusion were both labeled conditional, not confirmed).
+- [ ] Frontend: upload flow, processing state, Policy Decoder Dashboard using `ClauseCitation` and `CoverageStatusBadge` components. (The API doesn't yet expose `policy_field`/`policy_coverage_item` in `PolicyDocumentOut` — needed before the dashboard can show them.)
+- [ ] Manual accuracy audit on a seed set of 10–15 real Indian health policy PDFs (mix of insurers, native + scanned) before trusting this at scale — only synthetic/test PDFs have been run through it so far, not real policy wordings. This still gates Milestone 2 before Milestone 3 ships broadly.
 
 ## Milestone 2 — Ask Your Policy AI (Week 5–7)
 - [ ] Embedding job: chunk clauses → pgvector, scoped per `policy_document_id`.

@@ -70,9 +70,9 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestone 0 (Foundations) and most of Milestone 1 are done: repo, frontend/backend scaffolds, full database schema, OTP-based auth (JWT, no SMS provider wired up yet — dev mode returns the code in the API response), file upload/list/get with per-user isolation, and the first half of the ingestion pipeline — async (Celery+Redis) native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, and local offline embeddings (sentence-transformers) into pgvector. Verified end-to-end through the real worker on both a native-text and a scanned-only test PDF, plus a live browser run of the OTP → dashboard flow.
+Milestones 0 and 1 are done, and Milestone 2's backend pipeline is complete: repo/frontend/backend scaffolds, full database schema, OTP-based auth, file upload/list/get with per-user isolation, and the full ingestion pipeline — async (Celery+Redis) native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings (sentence-transformers) into pgvector, and an Anthropic-backed LLM structuring pass that populates `policy_field`/`policy_coverage_item` with source-cited, confidence-labeled facts. Verified end-to-end through the real worker (not mocks) on native-text, scanned, and realistic multi-section test PDFs, plus a live browser run of the OTP → dashboard flow.
 
-**Blocked on a decision:** the pipeline intentionally stops before the LLM structuring pass (the step that would populate `policy_field`/`policy_coverage_item` with sum insured, exclusions, waiting periods, etc.) because no `LLM_PROVIDER`/`LLM_API_KEY` is configured — see `app/workers/ingestion.py`. Nothing fabricates extracted facts in the meantime; uploaded policies sit at `status=processing`. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
+Not yet built: the frontend Policy Decoder dashboard (the API doesn't expose the extracted fields yet either — see docs/BUILD_ORDER.md), and the manual accuracy audit against real (not synthetic test) policy PDFs that gates trusting this at scale. See [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) for what's next.
 
 ### Demo accounts
 
