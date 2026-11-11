@@ -94,6 +94,20 @@ export interface PolicyDecoded {
   coverage_items: PolicyCoverageItem[];
 }
 
+export interface ChatCitation {
+  source_page: number | null;
+  source_clause_excerpt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  confidence_label: ConfidenceLabel | null;
+  citations: ChatCitation[];
+  created_at: string;
+}
+
 export const api = {
   requestOtp: (phoneNumber: string) =>
     request<OTPRequestResponse>("/auth/otp/request", {
@@ -114,6 +128,15 @@ export const api = {
   getPolicy: (id: string) => request<PolicyDocument>(`/policies/${id}`),
 
   getDecodedPolicy: (id: string) => request<PolicyDecoded>(`/policies/${id}/decoded`),
+
+  listChatMessages: (policyId: string) => request<ChatMessage[]>(`/policies/${policyId}/chat/messages`),
+
+  askPolicyQuestion: (policyId: string, question: string) =>
+    request<ChatMessage>(`/policies/${policyId}/chat/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    }),
 
   uploadPolicy: (file: File) => {
     const formData = new FormData();

@@ -1,0 +1,33 @@
+[
+  {
+    "insurer_contains": "United India",
+    "question": "What is the waiting period for pre-existing diseases?",
+    "expect_addressed": true,
+    "expect_confidence_label_any": ["confirmed", "conditional"],
+    "must_contain_any": ["48 months", "pre-existing", "PED"],
+    "note": "Manually verified during Milestone 2 testing: answer correctly synthesized the PED exclusion, specified-disease, and underwriting-loading clauses into one coherent, accurate answer, all three citations exact matches to source text. Confidence label varies call-to-call between 'confirmed' and 'conditional' (both defensible — the base 48-month figure is firm, but portability/SI-increase clauses genuinely modify it) — tracked as accepted variance, not forced to one label."
+  },
+  {
+    "insurer_contains": "United India",
+    "question": "What is the capital of France?",
+    "expect_addressed": false,
+    "expect_confidence_label": "uncertain",
+    "expect_zero_citations": true,
+    "note": "Negative control: must refuse rather than answer from general knowledge. Verified: model correctly said the policy doesn't address this and named what the retrieved clauses actually covered instead."
+  },
+  {
+    "insurer_contains": "United India",
+    "question": "How much is my room rent limit per day?",
+    "expect_addressed": true,
+    "expect_confidence_label": "conditional",
+    "must_contain_any": ["1%", "Sum Insured"],
+    "note": "Verified: correctly explained the percentage-of-SI rule with an illustrative example, but explicitly said it couldn't give a rupee figure since the retrieved clauses didn't include this policy's actual Sum Insured — exactly the right behavior, not a bug."
+  },
+  {
+    "insurer_contains": "Universal Sompo",
+    "question": "What is the waiting period for pre-existing diseases?",
+    "expect_addressed": true,
+    "expect_confidence_label": "conditional",
+    "note": "Known retrieval-recall limitation (not a correctness bug): top-k=8 missed this document's specific PED day-count clause (in a different section than where the model expected). The model correctly said so explicitly — 'that is in Section G.1, which wasn't included' — rather than reusing another policy's figure. Tracks whether future retrieval tuning (larger k, better chunking) fixes the recall, not just the honesty."
+  }
+]

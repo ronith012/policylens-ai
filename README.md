@@ -72,7 +72,11 @@ Opens at `http://localhost:3000`.
 
 Milestone 0 and Milestone 1 (Policy Decoder, docs/BUILD_ORDER.md numbering) are functionally complete: repo/frontend/backend scaffolds, full database schema, OTP-based auth, file upload/list/get with per-user isolation, the full ingestion pipeline (async Celery+Redis native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings into pgvector, an Anthropic-backed LLM structuring pass), and a Policy Decoder page (`/dashboard/policies/[id]`) showing coverage/exclusions/waiting periods/sub-limits with confidence-colored badges and expandable source-clause citations. Verified end-to-end through the real worker and a live browser run — not mocks — on native-text, scanned, and realistic multi-section test PDFs.
 
-**What gates moving further:** everything has only been run against synthetic test PDFs generated for development, not real Indian insurer policy wordings — the manual accuracy audit (docs/BUILD_ORDER.md) still needs to happen before trusting this at any real scale. Not yet built: Ask Your Policy AI chat (Milestone 2) and the What-If Claim Simulator (Milestone 3).
+The accuracy audit ran against 8 real policy documents from 8 different Indian insurers (not synthetic fixtures), found and fixed a critical extraction bug plus two consistency issues, and re-verified clean — see docs/ACCURACY_AUDIT.md, docs/GROUND_TRUTH_DATASET.md, and docs/BUILD_ORDER.md.
+
+Milestone 2 (Ask Your Policy AI) is also done: a chat endpoint hard-scoped to one policy at a time (`app/services/rag.py`), with citation rendering and a genuine "not addressed in your policy" state — verified live in-browser to correctly refuse off-topic questions and to never leak one policy's clauses into another's answer. A small eval set lives in `backend/tests/eval/`.
+
+Not yet built: the What-If Claim Simulator (Milestone 3).
 
 ### Demo accounts
 

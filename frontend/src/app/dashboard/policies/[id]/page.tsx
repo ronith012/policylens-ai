@@ -129,7 +129,14 @@ export default function PolicyDecoderPage() {
           <h1 className="text-2xl font-semibold">{policy.plan_name ?? "Untitled policy"}</h1>
           <p className="text-sm text-muted-foreground">{policy.insurer_name ?? "Insurer not yet identified"}</p>
         </div>
-        <PolicyStatusBadge status={policy.status} />
+        <div className="flex items-center gap-3">
+          {(policy.status === "ready" || policy.status === "processing") && (
+            <Button variant="outline" onClick={() => router.push(`/dashboard/policies/${policy.id}/chat`)}>
+              Ask Your Policy AI
+            </Button>
+          )}
+          <PolicyStatusBadge status={policy.status} />
+        </div>
       </div>
 
       {showLowConfidenceBanner && (

@@ -16,13 +16,14 @@ never touches the ingestion task that calls it.
 """
 
 import logging
+import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
-from app.models.policy import CONFIDENCE_LABELS
+from app.models.policy import CONFIDENCE_LABELS, PolicyClauseEmbedding
 from app.services.clause_segmentation import Clause
 from app.services.unit_conversion import WAITING_PERIOD_UNITS, waiting_period_to_days
 
@@ -183,6 +184,7 @@ class StructuringResult:
 
 class LLMClient(Protocol):
     def structure_policy_facts(self, clauses: list[Clause]) -> StructuringResult: ...
+    def answer_policy_question(self, question: str, clauses: list[PolicyClauseEmbedding]) -> "ChatAnswer": ...
 
 
 def _build_clause_prompt(clauses: list[Clause]) -> str:
@@ -283,6 +285,35 @@ class AnthropicLLMClient:
 
         self._client = anthropic.Anthropic(api_key=settings.llm_api_key)
 
+    def answer_policy_question(self, question: str, clauses: list[PolicyClauseEmbedding]) -> "ChatAnswer":
+        if not clauses:
+            return ChatAnswer(
+                answer="This policy hasn't finished processing yet, so there's nothing to answer from.",
+                addressed=False,
+                confidence_label="uncertain",
+                citations=[],
+            )
+
+        with self._client.messages.stream(
+            model=settings.llm_model,
+            max_tokens=4096,
+            tools=[ANSWER_TOOL_SCHEMA],
+            tool_choice={"type": "auto"},
+            messages=[{"role": "user", "content": _build_qa_prompt(question, clauses)}],
+        ) as stream:
+            response = stream.get_final_message()
+
+        for block in response.content:
+            if block.type == "tool_use" and block.name == ANSWER_TOOL_NAME:
+                return _validate_and_resolve_answer(block.input, clauses)
+
+        return ChatAnswer(
+            answer="Something went wrong answering this question. Please try rephrasing it.",
+            addressed=False,
+            confidence_label="uncertain",
+            citations=[],
+        )
+
     def structure_policy_facts(self, clauses: list[Clause]) -> StructuringResult:
         if not clauses:
             return StructuringResult(fields=[], coverage_items=[], valid_fraction=1.0)
@@ -333,3 +364,124 @@ def get_llm_client() -> LLMClient:
     if settings.llm_provider == "anthropic":
         return AnthropicLLMClient()
     raise NotImplementedError(f"No LLMClient implementation for provider: {settings.llm_provider!r}")
+
+
+# ---------------------------------------------------------------------------
+# Ask Your Policy AI (docs/TRD.md §4)
+#
+# Same hard rules as the structuring pass above: the model never
+# reproduces source text itself (we resolve citations from our own
+# clause rows by index), confidence_label is validated against the
+# closed set, and "not addressed in your policy" is a legitimate,
+# first-class answer — never silently upgraded to a guess.
+# ---------------------------------------------------------------------------
+
+ANSWER_TOOL_NAME = "answer_policy_question"
+
+ANSWER_TOOL_SCHEMA = {
+    "name": ANSWER_TOOL_NAME,
+    "description": (
+        "Answer the user's question about their insurance policy using ONLY the given "
+        "clauses retrieved from their own policy document. Never use outside knowledge "
+        "of typical insurance policies or other insurers' products."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "addressed": {
+                "type": "boolean",
+                "description": "True only if the given clauses actually contain information relevant to the question.",
+            },
+            "answer": {
+                "type": "string",
+                "description": (
+                    "Plain-English answer grounded only in the given clauses. If addressed=false, "
+                    "say plainly that the policy doesn't address this rather than guessing or using "
+                    "general insurance knowledge."
+                ),
+            },
+            "confidence_label": {
+                "type": "string",
+                "enum": list(CONFIDENCE_LABELS),
+                "description": "How directly the clauses answer the question. Use 'uncertain' if addressed=false.",
+            },
+            "cited_clause_indices": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "Indices of the clauses (from the numbered list given) that support the answer. Empty if addressed=false.",
+            },
+        },
+        "required": ["addressed", "answer", "confidence_label", "cited_clause_indices"],
+    },
+}
+
+
+class AnswerToolOutput(BaseModel):
+    addressed: bool
+    answer: str
+    confidence_label: str
+    cited_clause_indices: list[int] = []
+
+
+@dataclass
+class ChatCitation:
+    clause_embedding_id: uuid.UUID
+    source_page: int | None
+    source_clause_excerpt: str
+
+
+@dataclass
+class ChatAnswer:
+    answer: str
+    addressed: bool
+    confidence_label: str
+    citations: list[ChatCitation]
+
+
+def _build_qa_prompt(question: str, clauses: list[PolicyClauseEmbedding]) -> str:
+    lines = ["Here are clauses retrieved from the user's own insurance policy:\n"]
+    for i, clause in enumerate(clauses):
+        lines.append(f"[{i}] (page {clause.source_page}) {clause.chunk_text}")
+    lines.append(
+        f"\nThe user's question: {question}\n"
+        "\nYou MUST call the answer_policy_question tool exactly once. Set addressed=false "
+        "if none of the clauses above actually bear on this question — do not stretch an "
+        "unrelated clause to look relevant, and do not answer from general insurance "
+        "knowledge instead of these clauses."
+    )
+    return "\n".join(lines)
+
+
+def _validate_and_resolve_answer(raw: dict, clauses: list[PolicyClauseEmbedding]) -> ChatAnswer:
+    try:
+        parsed = AnswerToolOutput.model_validate(raw)
+    except ValidationError:
+        return ChatAnswer(
+            answer="Something went wrong answering this question. Please try rephrasing it.",
+            addressed=False,
+            confidence_label="uncertain",
+            citations=[],
+        )
+
+    confidence_label = parsed.confidence_label if parsed.confidence_label in CONFIDENCE_LABELS else "uncertain"
+
+    citations: list[ChatCitation] = []
+    for idx in parsed.cited_clause_indices:
+        if 0 <= idx < len(clauses):
+            clause = clauses[idx]
+            citations.append(
+                ChatCitation(
+                    clause_embedding_id=clause.id,
+                    source_page=clause.source_page,
+                    source_clause_excerpt=clause.chunk_text,
+                )
+            )
+
+    return ChatAnswer(
+        answer=parsed.answer,
+        addressed=parsed.addressed,
+        confidence_label=confidence_label,
+        citations=citations,
+    )
+
+
