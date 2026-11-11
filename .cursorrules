@@ -1,0 +1,49 @@
+# PolicyLens AI — AI Coding Guardrails
+
+Read docs/PRD.md, docs/TRD.md, docs/DATABASE_SCHEMA.md, docs/DESIGN_SYSTEM.md, docs/APP_FLOW.md, docs/BUILD_ORDER.md before implementing anything substantial. These rules sit on top of that context and are non-negotiable for this specific product.
+
+## 1. Traceability is a hard constraint, not a style choice
+
+Any AI-generated text shown to a user (decoder output, chat answer, simulator result) MUST carry:
+- a `confidence_label` of exactly `confirmed`, `conditional`, or `uncertain`
+- a `source_ref` pointing at the specific clause/page it came from, or an explicit statement that no source clause supports it
+
+Never render AI-derived policy text through a plain `<p>` / text component. Always route it through the `ClauseCitation` component (see docs/DESIGN_SYSTEM.md §4.1). If you are adding a new surface that shows AI output and `ClauseCitation` doesn't fit, stop and flag it — don't invent an untraced display path.
+
+## 2. The claim simulator is a rules engine, not an LLM guess
+
+The numeric calculation in the What-If Claim Simulator (docs/TRD.md §5) must be deterministic, pure-function code with full unit test coverage. An LLM may map free text to a `treatment_category`, but it may never compute or adjust the final payable amount. If you're tempted to "just ask the LLM for the number," don't — write the rule.
+
+Every simulator result must carry the non-dismissible disclaimer: "Illustrative estimate only. Not a guaranteed insurer decision." Do not let any refactor drop this.
+
+## 3. RAG scope is per-policy, always
+
+The "Ask Your Policy AI" feature retrieves only from the requesting user's own uploaded policy (`WHERE policy_document_id = :this_policy`). Never broaden retrieval to "similar policies," other users' documents, or general insurance knowledge presented as if it came from this user's policy. If the policy doesn't address a question, the correct answer is an explicit "not addressed in your policy," never a plausible-sounding guess from general training knowledge.
+
+## 4. No invented certainty
+
+Don't upgrade a `conditional` or `uncertain` fact to `confirmed` to make the UI look cleaner. Don't round, simplify, or drop a clause's actual condition when summarizing it in plain English — the simplification must preserve the condition, not erase it (e.g. "Covered after 2-year waiting period" is correct; "Covered" alone is not, even if technically true today).
+
+## 5. Privacy and PII
+
+- Detect and mask financial/government identifiers (bank account numbers, Aadhaar, PAN) found in uploaded documents before they reach any LLM prompt or log line.
+- Never log a user's full policy number, phone number, or email in plaintext application logs.
+- Respect soft-delete: user-initiated deletion sets `deleted_at`; it does not immediately hard-delete, per the project's broader "trash > rm" principle (see AGENTS.md), but a user-facing "permanently delete" action must actually remove the data on confirmation.
+
+## 6. Independence and regulatory posture
+
+- UI copy must never imply affiliation with, or endorsement by, a specific insurer.
+- Never present an estimate as a guaranteed insurer decision anywhere — not in a success toast, not in a notification, not in exported/shared content.
+- This product supplements, not replaces, the insurer's own IRDAI-mandated Customer Information Sheet — don't write copy that suggests otherwise.
+
+## 7. Scope discipline
+
+Match docs/BUILD_ORDER.md. Do not build broker/corporate tiers, other insurance lines, payment/billing infra, or native mobile apps unless explicitly asked — this is MVP-stage, health-insurance-only, India-first software. Don't add speculative abstraction for insurance lines or markets that aren't in scope yet.
+
+## 8. Engineering conventions
+
+- Backend: Python/FastAPI, type-hinted, pure functions for the rules engine kept separate from I/O/LLM-calling code so they stay unit-testable without mocking an LLM.
+- Frontend: Next.js/React/TypeScript, Tailwind + shadcn/ui, mobile-first (360px baseline).
+- Database: follow docs/DATABASE_SCHEMA.md table shapes — extracted facts are one-row-per-fact with their own source/confidence, never a single JSON blob that loses per-fact traceability.
+- No comments explaining *what* code does; only *why*, and only when non-obvious (e.g. a specific IRDAI rule or a workaround for a quirky insurer PDF layout).
+- Write tests for the rules engine and ingestion pipeline before extending either — this is the one area of the codebase where "move fast" is explicitly the wrong call.

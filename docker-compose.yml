@@ -1,0 +1,26 @@
+# Optional containerized dev stack. Local development on this machine
+# currently runs Postgres 17 + pgvector directly via Homebrew (no Docker
+# Desktop installed) — see README.md. This file is here for CI, other
+# contributors' machines, or a future move to containers; it is not
+# required for local development today.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: policylens_dev
+      POSTGRES_USER: policylens
+      POSTGRES_PASSWORD: policylens
+    ports:
+      - "5432:5432"
+    volumes:
+      - policylens_db_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  policylens_db_data:

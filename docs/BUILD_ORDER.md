@@ -1,0 +1,51 @@
+# PolicyLens AI — Build Order / Roadmap
+
+**Companion to:** [PRD.md](./PRD.md), [TRD.md](./TRD.md)
+
+Principle: build the trust/traceability infrastructure before any feature that depends on it. The `ClauseCitation` contract and the `policy_field` / `policy_coverage_item` data model are foundational — nothing else works correctly without them, so they come first even though they're not a "visible feature."
+
+## Milestone 0 — Foundations (Week 1–2)
+- [ ] Repo scaffold: Next.js frontend, FastAPI backend, Postgres+pgvector, object storage bucket.
+- [ ] Auth: OTP login (phone number), session management.
+- [ ] Database migrations for `users`, `policy_document`, `policy_field`, `policy_coverage_item`, `treatment_category` (seed controlled vocabulary).
+- [ ] `.cursorrules` / AI guardrails in place (this repo's AI_GUARDRAILS.md) before any feature code is written by an AI pair-programmer.
+
+## Milestone 1 — Policy Decoder (Week 3–5)
+- [ ] File upload endpoint → object storage → `policy_document` row (`status=uploaded`).
+- [ ] Background job: native text extraction → OCR fallback → clause segmentation.
+- [ ] LLM structuring pass against fixed schema → populate `policy_field` and `policy_coverage_item`, every row with `source_ref` + `confidence_label`.
+- [ ] Frontend: upload flow, processing state, Policy Decoder Dashboard using `ClauseCitation` and `CoverageStatusBadge` components.
+- [ ] Manual accuracy audit on a seed set of 10–15 real Indian health policy PDFs (mix of insurers, native + scanned) before moving on — this gates Milestone 2.
+
+## Milestone 2 — Ask Your Policy AI (Week 5–7)
+- [ ] Embedding job: chunk clauses → pgvector, scoped per `policy_document_id`.
+- [ ] RAG retrieval + generation endpoint, hard-scoped to one policy.
+- [ ] Chat UI (`AskYourPolicyChat`), citation rendering, "not addressed" empty state.
+- [ ] Build the eval set (TRD §9) from real user questions gathered during internal testing; do not skip this before expanding usage.
+
+## Milestone 3 — What-If Claim Simulator (Week 7–10)
+- [ ] Rules engine implementation (pure functions, no LLM in the hot path) per TRD §5.
+- [ ] Table-driven unit tests against real policy scenarios — build this test suite *alongside* the engine, not after.
+- [ ] Simulator UI: category selector, bill input, `SimulatorResultPanel` with trace and disclaimer.
+- [ ] `claim_simulation` persistence + history view.
+- [ ] Internal dogfooding: run every team member's own (or a friend/family's, with consent) real policy through the simulator and sanity-check against the actual policy wording before any external user sees this feature.
+
+## Milestone 4 — Validation Launch (Week 10–12)
+- [ ] Ship to the 50–100 policyholder validation cohort (PRD §9).
+- [ ] Instrumentation: track upload→decode success rate, chat sessions/user, simulator usage rate, extraction accuracy spot-checks.
+- [ ] Collect structured feedback (in-app prompt after simulator use: "did this match what you expected?").
+
+## Milestone 5 — Comparison + Claim Readiness (post-validation, if signal is positive)
+- [ ] Multi-policy comparison table + gap analysis.
+- [ ] Claim Readiness Assistant (checklists, deadlines, rejection-reason guidance).
+- [ ] Regional language output (Telugu, Hindi) for decoder and chat.
+
+## Explicitly deferred (do not build until there's a reason to)
+- Broker/corporate SaaS tiers, insurer white-label.
+- Motor/life/other insurance lines.
+- Native mobile apps.
+- Payment/subscription billing infrastructure.
+- Renewal alerts, family policy grouping.
+
+## Gate criteria between milestones
+Do not start Milestone N+1 until Milestone N's core trust property holds: decoder accuracy ≥ 90% on the audit sample before shipping chat; chat eval set passing before expanding chat usage; simulator unit tests green and dogfooded against real policies before any external user touches it. Speed is not worth shipping a wrong number in the one feature (the simulator) that most resembles financial advice.
