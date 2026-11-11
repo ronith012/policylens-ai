@@ -44,81 +44,93 @@ FIELD_KEYS = (
 
 COVERAGE_ITEM_TYPES = ("covered", "excluded", "waiting_period", "sub_limit", "claim_condition")
 
-STRUCTURING_TOOL_SCHEMA = {
-    "name": STRUCTURING_TOOL_NAME,
-    "description": (
-        "Record discrete facts extracted from the given insurance policy clauses. "
-        "Only record a fact if it is explicitly stated in one of the clauses — "
-        "never infer, estimate, or use outside knowledge of typical policies."
-    ),
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            # These three map directly onto policy_document columns
-            # (docs/DATABASE_SCHEMA.md), not policy_field rows — they're
-            # document identity/metadata, lower-stakes than a coverage or
-            # financial fact, so (matching the schema's own design) they
-            # don't carry a confidence_label or clause citation.
-            "insurer_name": {"type": "string", "description": "The insurer's name, if stated."},
-            "plan_name": {"type": "string", "description": "The policy/plan's name, if stated."},
-            "policy_number": {"type": "string", "description": "The policy number, if stated."},
-            "fields": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "field_key": {"type": "string", "enum": list(FIELD_KEYS)},
-                        "field_value": {
-                            "type": "string",
-                            "description": "The raw value as stated (e.g. '500000', '10%', '30').",
+def _build_structuring_tool_schema(treatment_category_keys: list[str]) -> dict:
+    return {
+        "name": STRUCTURING_TOOL_NAME,
+        "description": (
+            "Record discrete facts extracted from the given insurance policy clauses. "
+            "Only record a fact if it is explicitly stated in one of the clauses — "
+            "never infer, estimate, or use outside knowledge of typical policies."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                # These three map directly onto policy_document columns
+                # (docs/DATABASE_SCHEMA.md), not policy_field rows — they're
+                # document identity/metadata, lower-stakes than a coverage or
+                # financial fact, so (matching the schema's own design) they
+                # don't carry a confidence_label or clause citation.
+                "insurer_name": {"type": "string", "description": "The insurer's name, if stated."},
+                "plan_name": {"type": "string", "description": "The policy/plan's name, if stated."},
+                "policy_number": {"type": "string", "description": "The policy number, if stated."},
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "field_key": {"type": "string", "enum": list(FIELD_KEYS)},
+                            "field_value": {
+                                "type": "string",
+                                "description": "The raw value as stated (e.g. '500000', '10%', '30').",
+                            },
+                            "confidence_label": {"type": "string", "enum": list(CONFIDENCE_LABELS)},
+                            "clause_index": {
+                                "type": "integer",
+                                "description": "Index (from the numbered clause list given) that this fact came from.",
+                            },
                         },
-                        "confidence_label": {"type": "string", "enum": list(CONFIDENCE_LABELS)},
-                        "clause_index": {
-                            "type": "integer",
-                            "description": "Index (from the numbered clause list given) that this fact came from.",
-                        },
+                        "required": ["field_key", "field_value", "confidence_label", "clause_index"],
                     },
-                    "required": ["field_key", "field_value", "confidence_label", "clause_index"],
+                },
+                "coverage_items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "item_type": {"type": "string", "enum": list(COVERAGE_ITEM_TYPES)},
+                            "category": {
+                                "type": "string",
+                                "description": "The treatment/condition this item concerns, e.g. 'cataract', 'maternity'.",
+                            },
+                            "treatment_category_key": {
+                                "type": "string",
+                                "enum": treatment_category_keys,
+                                "description": (
+                                    "Only set this if the item clearly matches one of these normalized categories "
+                                    "(the What-If Claim Simulator looks facts up by this key, not by the free-text "
+                                    "`category` above, since different documents phrase the same real-world "
+                                    "treatment differently). Omit entirely if no listed category is a clear match — "
+                                    "never force-fit an unrelated one."
+                                ),
+                            },
+                            "description": {"type": "string", "description": "Plain-English summary of the clause."},
+                            "waiting_period_value": {
+                                "type": "integer",
+                                "description": (
+                                    "Only for item_type='waiting_period'. The number EXACTLY as stated in the "
+                                    "clause — e.g. if the clause says '24 months', this is 24, not a day count. "
+                                    "Never convert units yourself; that happens in our own code afterward."
+                                ),
+                            },
+                            "waiting_period_unit": {
+                                "type": "string",
+                                "enum": list(WAITING_PERIOD_UNITS),
+                                "description": "The unit the clause actually uses for waiting_period_value.",
+                            },
+                            "sub_limit_amount": {
+                                "type": "number",
+                                "description": "Only for item_type='sub_limit'.",
+                            },
+                            "confidence_label": {"type": "string", "enum": list(CONFIDENCE_LABELS)},
+                            "clause_index": {"type": "integer"},
+                        },
+                        "required": ["item_type", "category", "description", "confidence_label", "clause_index"],
+                    },
                 },
             },
-            "coverage_items": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "item_type": {"type": "string", "enum": list(COVERAGE_ITEM_TYPES)},
-                        "category": {
-                            "type": "string",
-                            "description": "The treatment/condition this item concerns, e.g. 'cataract', 'maternity'.",
-                        },
-                        "description": {"type": "string", "description": "Plain-English summary of the clause."},
-                        "waiting_period_value": {
-                            "type": "integer",
-                            "description": (
-                                "Only for item_type='waiting_period'. The number EXACTLY as stated in the "
-                                "clause — e.g. if the clause says '24 months', this is 24, not a day count. "
-                                "Never convert units yourself; that happens in our own code afterward."
-                            ),
-                        },
-                        "waiting_period_unit": {
-                            "type": "string",
-                            "enum": list(WAITING_PERIOD_UNITS),
-                            "description": "The unit the clause actually uses for waiting_period_value.",
-                        },
-                        "sub_limit_amount": {
-                            "type": "number",
-                            "description": "Only for item_type='sub_limit'.",
-                        },
-                        "confidence_label": {"type": "string", "enum": list(CONFIDENCE_LABELS)},
-                        "clause_index": {"type": "integer"},
-                    },
-                    "required": ["item_type", "category", "description", "confidence_label", "clause_index"],
-                },
-            },
+            "required": ["fields", "coverage_items"],
         },
-        "required": ["fields", "coverage_items"],
-    },
-}
+    }
 
 
 class FieldExtraction(BaseModel):
@@ -131,6 +143,7 @@ class FieldExtraction(BaseModel):
 class CoverageItemExtraction(BaseModel):
     item_type: str
     category: str
+    treatment_category_key: str | None = None
     description: str
     waiting_period_value: int | None = None
     waiting_period_unit: str | None = None
@@ -164,6 +177,7 @@ class ExtractedCoverageItem:
     confidence_label: str
     source_page: int
     source_clause_excerpt: str
+    treatment_category_key: str | None = None
     waiting_period_value: int | None = None
     waiting_period_unit: str | None = None
     waiting_period_days: int | None = None
@@ -183,11 +197,12 @@ class StructuringResult:
 
 
 class LLMClient(Protocol):
-    def structure_policy_facts(self, clauses: list[Clause]) -> StructuringResult: ...
+    def structure_policy_facts(self, clauses: list[Clause], treatment_category_keys: list[str]) -> StructuringResult: ...
     def answer_policy_question(self, question: str, clauses: list[PolicyClauseEmbedding]) -> "ChatAnswer": ...
+    def map_scenario_to_category(self, scenario_text: str, category_keys: list[str]) -> str | None: ...
 
 
-def _build_clause_prompt(clauses: list[Clause]) -> str:
+def _build_clause_prompt(clauses: list[Clause], treatment_category_keys: list[str]) -> str:
     lines = ["Here are numbered clauses extracted from a health insurance policy:\n"]
     for i, clause in enumerate(clauses):
         section = clause.section or "UNLABELED"
@@ -207,10 +222,17 @@ def _build_clause_prompt(clauses: list[Clause]) -> str:
         "the number and unit EXACTLY as the clause states them (e.g. '24 months' -> value=24, "
         "unit='months') — never convert to days yourself."
     )
+    if treatment_category_keys:
+        lines.append(
+            f"\nFor excluded/waiting_period/sub_limit items, also set treatment_category_key to one of: "
+            f"{', '.join(treatment_category_keys)} — but only when it's a clear match for that specific item. "
+            "Leave it unset for items that don't clearly match any of these (e.g. general permanent exclusions "
+            "like 'breach of law' or 'dietary supplements')."
+        )
     return "\n".join(lines)
 
 
-def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult:
+def _validate_and_resolve(raw: dict, clauses: list[Clause], treatment_category_keys: list[str]) -> StructuringResult:
     try:
         parsed = StructuringToolOutput.model_validate(raw)
     except ValidationError:
@@ -252,6 +274,13 @@ def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult
         if c.waiting_period_value is not None and c.waiting_period_unit in WAITING_PERIOD_UNITS:
             waiting_period_days = waiting_period_to_days(c.waiting_period_value, c.waiting_period_unit)
 
+        # A key outside our seeded vocabulary is dropped (left unset)
+        # rather than trusted — the model shouldn't be able to invent
+        # a category that isn't in treatment_category.
+        treatment_category_key = (
+            c.treatment_category_key if c.treatment_category_key in treatment_category_keys else None
+        )
+
         clause = clauses[c.clause_index]
         coverage_items.append(
             ExtractedCoverageItem(
@@ -261,6 +290,7 @@ def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult
                 confidence_label=c.confidence_label,
                 source_page=clause.page_number,
                 source_clause_excerpt=clause.text,
+                treatment_category_key=treatment_category_key,
                 waiting_period_value=c.waiting_period_value,
                 waiting_period_unit=c.waiting_period_unit,
                 waiting_period_days=waiting_period_days,
@@ -314,7 +344,38 @@ class AnthropicLLMClient:
             citations=[],
         )
 
-    def structure_policy_facts(self, clauses: list[Clause]) -> StructuringResult:
+    def map_scenario_to_category(self, scenario_text: str, category_keys: list[str]) -> str | None:
+        """The one LLM touchpoint in the whole What-If Simulator
+        (docs/TRD.md §5) — pure classification, never a number. If
+        nothing fits, returns None; the caller must not force a match."""
+        if not category_keys:
+            return None
+
+        response = self._client.messages.create(
+            model=settings.llm_model,
+            max_tokens=256,
+            tools=[_build_category_mapping_tool_schema(category_keys)],
+            tool_choice={"type": "auto"},
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"The user described this treatment/medical scenario: {scenario_text!r}\n\n"
+                        "Call the map_scenario_to_category tool. Only set matched_key if one of the "
+                        "listed categories is clearly what they mean — omit it entirely if none fit "
+                        "well, rather than forcing the closest-sounding one."
+                    ),
+                }
+            ],
+        )
+
+        for block in response.content:
+            if block.type == "tool_use" and block.name == CATEGORY_MAPPING_TOOL_NAME:
+                key = block.input.get("matched_key")
+                return key if key in category_keys else None
+        return None
+
+    def structure_policy_facts(self, clauses: list[Clause], treatment_category_keys: list[str]) -> StructuringResult:
         if not clauses:
             return StructuringResult(fields=[], coverage_items=[], valid_fraction=1.0)
 
@@ -338,9 +399,9 @@ class AnthropicLLMClient:
         with self._client.messages.stream(
             model=settings.llm_model,
             max_tokens=32000,
-            tools=[STRUCTURING_TOOL_SCHEMA],
+            tools=[_build_structuring_tool_schema(treatment_category_keys)],
             tool_choice={"type": "auto"},
-            messages=[{"role": "user", "content": _build_clause_prompt(clauses)}],
+            messages=[{"role": "user", "content": _build_clause_prompt(clauses, treatment_category_keys)}],
         ) as stream:
             response = stream.get_final_message()
 
@@ -355,7 +416,7 @@ class AnthropicLLMClient:
 
         for block in response.content:
             if block.type == "tool_use" and block.name == STRUCTURING_TOOL_NAME:
-                return _validate_and_resolve(block.input, clauses)
+                return _validate_and_resolve(block.input, clauses, treatment_category_keys)
 
         return StructuringResult(fields=[], coverage_items=[], valid_fraction=0.0)
 
@@ -375,6 +436,26 @@ def get_llm_client() -> LLMClient:
 # closed set, and "not addressed in your policy" is a legitimate,
 # first-class answer — never silently upgraded to a guess.
 # ---------------------------------------------------------------------------
+
+CATEGORY_MAPPING_TOOL_NAME = "map_scenario_to_category"
+
+
+def _build_category_mapping_tool_schema(category_keys: list[str]) -> dict:
+    return {
+        "name": CATEGORY_MAPPING_TOOL_NAME,
+        "description": "Map a free-text treatment/medical scenario to the single best-matching category.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "matched_key": {
+                    "type": "string",
+                    "enum": category_keys,
+                    "description": "Omit entirely if none of these categories clearly match.",
+                }
+            },
+        },
+    }
+
 
 ANSWER_TOOL_NAME = "answer_policy_question"
 

@@ -8,9 +8,11 @@ than fabricating policy_field/policy_coverage_item rows — see the
 
 import logging
 
+from sqlalchemy import select
+
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.policy import PolicyClauseEmbedding, PolicyCoverageItem, PolicyDocument, PolicyField
+from app.models.policy import PolicyClauseEmbedding, PolicyCoverageItem, PolicyDocument, PolicyField, TreatmentCategory
 from app.services.clause_segmentation import segment_pages_into_clauses
 from app.services.embeddings import embed_texts
 from app.services.llm import get_llm_client
@@ -76,9 +78,11 @@ def process_policy_document(policy_document_id: str) -> dict:
             )
             return {"status": "processing", "clauses_extracted": len(clauses), "structuring": "skipped_no_llm_provider"}
 
+        treatment_categories = {tc.key: tc.id for tc in db.execute(select(TreatmentCategory)).scalars().all()}
+
         try:
             llm_client = get_llm_client()
-            result = llm_client.structure_policy_facts(clauses)
+            result = llm_client.structure_policy_facts(clauses, list(treatment_categories.keys()))
         except Exception:
             # An LLM/network failure is not the same as "nothing to extract" —
             # leave status at processing so a retry (Milestone 3+) can pick
@@ -105,6 +109,7 @@ def process_policy_document(policy_document_id: str) -> dict:
                     policy_document_id=policy_document.id,
                     item_type=item.item_type,
                     category=item.category,
+                    treatment_category_id=treatment_categories.get(item.treatment_category_key),
                     description=item.description,
                     waiting_period_value=item.waiting_period_value,
                     waiting_period_unit=item.waiting_period_unit,

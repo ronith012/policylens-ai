@@ -54,6 +54,17 @@ class PolicyCoverageItem(UUIDPKMixin, Base):
     item_type: Mapped[str] = mapped_column(String)  # covered|excluded|waiting_period|sub_limit|claim_condition
     category: Mapped[str] = mapped_column(String)
     description: Mapped[str] = mapped_column(Text)
+    # Free-text `category` above is the clause's own wording (varies a
+    # lot across insurers — "joint replacement (degenerative)" vs.
+    # "knee/hip joint replacement" vs. "Joint Replacement due to
+    # Degenerative condition" all mean the same thing). This FK is the
+    # normalized link the What-If Simulator (docs/TRD.md §5) actually
+    # queries on; populated by the structuring pass choosing from the
+    # seeded treatment_category vocabulary, not by string-matching
+    # `category` at simulation time.
+    treatment_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("treatment_category.id"), nullable=True, index=True
+    )
     # waiting_period_value/unit are what the LLM actually extracts (raw,
     # as stated in the source clause — never converted by the model).
     # waiting_period_days is derived from them by our own deterministic
