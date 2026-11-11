@@ -106,6 +106,8 @@ def process_policy_document(policy_document_id: str) -> dict:
                     item_type=item.item_type,
                     category=item.category,
                     description=item.description,
+                    waiting_period_value=item.waiting_period_value,
+                    waiting_period_unit=item.waiting_period_unit,
                     waiting_period_days=item.waiting_period_days,
                     sub_limit_amount=item.sub_limit_amount,
                     confidence_label=item.confidence_label,

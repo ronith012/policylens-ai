@@ -33,6 +33,7 @@ const SECTION_ORDER: { type: CoverageItemType; title: string }[] = [
   { type: "excluded", title: "Exclusions" },
   { type: "waiting_period", title: "Waiting periods" },
   { type: "sub_limit", title: "Sub-limits" },
+  { type: "claim_condition", title: "Claim conditions" },
 ];
 
 // Below this, the decoder shows an "we had trouble reading parts of
@@ -111,6 +112,7 @@ export default function PolicyDecoderPage() {
     excluded: [],
     waiting_period: [],
     sub_limit: [],
+    claim_condition: [],
   };
   decoded?.coverage_items.forEach((item) => groupedCoverage[item.item_type].push(item));
 
@@ -191,7 +193,8 @@ export default function PolicyDecoderPage() {
                       <CoverageStatusBadge
                         itemType={item.item_type}
                         confidenceLabel={item.confidence_label}
-                        waitingPeriodDays={item.waiting_period_days}
+                        waitingPeriodValue={item.waiting_period_value}
+                        waitingPeriodUnit={item.waiting_period_unit}
                         subLimitAmount={item.sub_limit_amount}
                       />
                     </div>

@@ -24,6 +24,7 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import settings
 from app.models.policy import CONFIDENCE_LABELS
 from app.services.clause_segmentation import Clause
+from app.services.unit_conversion import WAITING_PERIOD_UNITS, waiting_period_to_days
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ FIELD_KEYS = (
     "free_look_period_days",
 )
 
-COVERAGE_ITEM_TYPES = ("covered", "excluded", "waiting_period", "sub_limit")
+COVERAGE_ITEM_TYPES = ("covered", "excluded", "waiting_period", "sub_limit", "claim_condition")
 
 STRUCTURING_TOOL_SCHEMA = {
     "name": STRUCTURING_TOOL_NAME,
@@ -90,9 +91,18 @@ STRUCTURING_TOOL_SCHEMA = {
                             "description": "The treatment/condition this item concerns, e.g. 'cataract', 'maternity'.",
                         },
                         "description": {"type": "string", "description": "Plain-English summary of the clause."},
-                        "waiting_period_days": {
+                        "waiting_period_value": {
                             "type": "integer",
-                            "description": "Only for item_type='waiting_period'.",
+                            "description": (
+                                "Only for item_type='waiting_period'. The number EXACTLY as stated in the "
+                                "clause — e.g. if the clause says '24 months', this is 24, not a day count. "
+                                "Never convert units yourself; that happens in our own code afterward."
+                            ),
+                        },
+                        "waiting_period_unit": {
+                            "type": "string",
+                            "enum": list(WAITING_PERIOD_UNITS),
+                            "description": "The unit the clause actually uses for waiting_period_value.",
                         },
                         "sub_limit_amount": {
                             "type": "number",
@@ -121,7 +131,8 @@ class CoverageItemExtraction(BaseModel):
     item_type: str
     category: str
     description: str
-    waiting_period_days: int | None = None
+    waiting_period_value: int | None = None
+    waiting_period_unit: str | None = None
     sub_limit_amount: float | None = None
     confidence_label: str
     clause_index: int
@@ -152,6 +163,8 @@ class ExtractedCoverageItem:
     confidence_label: str
     source_page: int
     source_clause_excerpt: str
+    waiting_period_value: int | None = None
+    waiting_period_unit: str | None = None
     waiting_period_days: int | None = None
     sub_limit_amount: float | None = None
 
@@ -181,12 +194,16 @@ def _build_clause_prompt(clauses: list[Clause]) -> str:
         "\nYou MUST call the record_policy_facts tool exactly once to record every discrete "
         "fact you can find: insurer_name/plan_name/policy_number if stated anywhere, plus "
         "sum insured, deductible, co-payment, room rent limit, premium, free-look period, "
-        "covered items, exclusions, waiting periods, and sub-limits — do not reply with plain "
-        "text instead of calling the tool, even if you find nothing (call it with empty lists "
-        "and omitted identity fields in that case). Reference the clause index each fact came "
-        "from. If a fact is conditional on something stated in the clause, use "
-        "confidence_label='conditional' and say so in the description. If the clause is unclear "
-        "or ambiguous, use 'uncertain'. Do not invent facts not present in the clauses."
+        "covered items, exclusions, waiting periods, sub-limits, and claim conditions (claim "
+        "notification deadlines, required documents, claim procedure steps — use "
+        "item_type='claim_condition' for these) — do not reply with plain text instead of "
+        "calling the tool, even if you find nothing (call it with empty lists and omitted "
+        "identity fields in that case). Reference the clause index each fact came from. If a "
+        "fact is conditional on something stated in the clause, use confidence_label='conditional' "
+        "and say so in the description. If the clause is unclear or ambiguous, use 'uncertain'. "
+        "Do not invent facts not present in the clauses. For waiting_period_value/unit, record "
+        "the number and unit EXACTLY as the clause states them (e.g. '24 months' -> value=24, "
+        "unit='months') — never convert to days yourself."
     )
     return "\n".join(lines)
 
@@ -222,6 +239,17 @@ def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult
             continue
         if not (0 <= c.clause_index < len(clauses)):
             continue
+        if c.item_type not in COVERAGE_ITEM_TYPES:
+            continue
+
+        # Deterministic conversion in our own code, never the model's
+        # arithmetic — see app/services/unit_conversion.py. A value
+        # without a recognized unit is dropped rather than guessed at;
+        # waiting_period_days simply stays unset for that item.
+        waiting_period_days = None
+        if c.waiting_period_value is not None and c.waiting_period_unit in WAITING_PERIOD_UNITS:
+            waiting_period_days = waiting_period_to_days(c.waiting_period_value, c.waiting_period_unit)
+
         clause = clauses[c.clause_index]
         coverage_items.append(
             ExtractedCoverageItem(
@@ -231,7 +259,9 @@ def _validate_and_resolve(raw: dict, clauses: list[Clause]) -> StructuringResult
                 confidence_label=c.confidence_label,
                 source_page=clause.page_number,
                 source_clause_excerpt=clause.text,
-                waiting_period_days=c.waiting_period_days,
+                waiting_period_value=c.waiting_period_value,
+                waiting_period_unit=c.waiting_period_unit,
+                waiting_period_days=waiting_period_days,
                 sub_limit_amount=c.sub_limit_amount,
             )
         )

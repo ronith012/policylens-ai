@@ -4,6 +4,17 @@
 **Builds on:** [ACCURACY_AUDIT.md](./ACCURACY_AUDIT.md) (Pass 1 — found and fixed the `max_tokens` truncation bug)
 **Scope:** manually read the source text of all 8 real policy PDFs, independently noted the expected value for each of the PRD's 9 ground-truth categories, then compared against what the pipeline actually extracted.
 
+## Fixes applied after this pass (2026-11-11, same day)
+
+Both issues below were fixed and re-verified against the real documents:
+
+1. **Month→day conversion standardized.** The LLM no longer does any unit conversion — it extracts `waiting_period_value` + `waiting_period_unit` exactly as the clause states them, and `app/services/unit_conversion.py` (a small, unit-tested, pure function) computes `waiting_period_days` deterministically through one fixed rule (years convert through months first, so "36 months" and "3 years" always land on the identical day count). Re-verified: Care Supreme's PED now correctly shows 1080 days (was 1095), matching UIIC/National's conversion basis exactly.
+2. **`claim_condition` added as a coverage-item type.** Re-verified: all 6 documents re-processed before the API credit balance ran out now extract real claim-procedure facts (e.g. National Insurance's "TPA must be informed at least 72 hours prior to admission" — an exact match to this document's own source text, confirmed in the table below) under this new category. One known refinement for later: the category is currently also picking up some conditional co-pay/deductible modifiers alongside true claims-procedure facts (notification deadlines, documents) — not a correctness bug (every fact is real and traceable), just a broader category boundary than originally scoped.
+
+**Re-verification status:** 6 of 8 documents re-processed successfully with both fixes confirmed (Aditya Birla, Care Supreme, National, Niva Bupa, Star SuperStar, Star Women Care). The remaining 2 (UIIC, Universal Sompo) hit the Anthropic API credit balance running out mid-run — they correctly stayed at `status=processing` rather than falsely showing `ready` with stale data, exactly the designed failure behavior. They need a re-run once credits are topped up; nothing about the fixes themselves is in question for these two, since the same code path succeeded on the other 6.
+
+---
+
 ## Method
 
 For each document: extracted its real text (same `app/services/text_extraction.py` used in production — this is extraction, not interpretation, so it doesn't bias the comparison), located every mention of each category's keywords, read the surrounding clause in full, and wrote down the expected value **before** looking at the pipeline's output for that document. Then diffed.

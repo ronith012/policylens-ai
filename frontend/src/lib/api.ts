@@ -69,13 +69,19 @@ export interface PolicyField {
   source_clause_excerpt: string | null;
 }
 
-export type CoverageItemType = "covered" | "excluded" | "waiting_period" | "sub_limit";
+export type CoverageItemType = "covered" | "excluded" | "waiting_period" | "sub_limit" | "claim_condition";
 
 export interface PolicyCoverageItem {
   id: string;
   item_type: CoverageItemType;
   category: string;
   description: string;
+  // waiting_period_value/unit are what the source clause actually
+  // says (e.g. 24 + "months") — prefer these for display. days is a
+  // derived convenience computed deterministically by the backend
+  // (app/services/unit_conversion.py), not from the LLM's own math.
+  waiting_period_value: number | null;
+  waiting_period_unit: "days" | "months" | "years" | null;
   waiting_period_days: number | null;
   sub_limit_amount: number | null;
   confidence_label: ConfidenceLabel;

@@ -51,9 +51,18 @@ class PolicyCoverageItem(UUIDPKMixin, Base):
     policy_document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("policy_document.id"), index=True
     )
-    item_type: Mapped[str] = mapped_column(String)  # covered|excluded|waiting_period|sub_limit
+    item_type: Mapped[str] = mapped_column(String)  # covered|excluded|waiting_period|sub_limit|claim_condition
     category: Mapped[str] = mapped_column(String)
     description: Mapped[str] = mapped_column(Text)
+    # waiting_period_value/unit are what the LLM actually extracts (raw,
+    # as stated in the source clause — never converted by the model).
+    # waiting_period_days is derived from them by our own deterministic
+    # code (app/services/unit_conversion.py), not trusted from the LLM.
+    # See docs/GROUND_TRUTH_DATASET.md for why: asking the model to do
+    # the months->days arithmetic itself produced inconsistent day
+    # counts for the same real-world duration across different documents.
+    waiting_period_value: Mapped[int | None] = mapped_column(nullable=True)
+    waiting_period_unit: Mapped[str | None] = mapped_column(String, nullable=True)  # days|months|years
     waiting_period_days: Mapped[int | None] = mapped_column(nullable=True)
     sub_limit_amount: Mapped[float | None] = mapped_column(Numeric, nullable=True)
     confidence_label: Mapped[str] = mapped_column(String)

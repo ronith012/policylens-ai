@@ -46,6 +46,8 @@ class PolicyCoverageItemOut(BaseModel):
     item_type: str
     category: str
     description: str
+    waiting_period_value: int | None
+    waiting_period_unit: str | None
     waiting_period_days: int | None
     sub_limit_amount: float | None
     confidence_label: str

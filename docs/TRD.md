@@ -79,6 +79,7 @@ payable = min(payable, remaining_sum_insured)
 
 - Every step that consumes a clause must attach that clause's `source_ref` and `confidence_label` to the result trace, surfaced in the UI.
 - The engine must be independently unit-testable against a table of real policy scenarios (test fixtures live in `tests/simulator/`) — this is the highest-trust-risk component in the product and needs the heaviest test coverage.
+- **`waiting_period_check` must use calendar-month arithmetic against the real `policy_start_date`** (e.g. "48 months" → add 48 calendar months to the start date, then compare to today), reading `policy_coverage_item.waiting_period_value`/`waiting_period_unit` — never the derived `waiting_period_days` field. That field exists for display/sorting only and is computed by a fixed, approximate rule (docs/DATABASE_SCHEMA.md); using it for an actual eligibility boundary could be off by several days near a cutoff, which matters when the simulator's answer is "is this claim payable yet."
 
 ## 6. Data Traceability Requirement (cross-cutting)
 

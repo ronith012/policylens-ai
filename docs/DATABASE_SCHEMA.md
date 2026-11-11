@@ -58,10 +58,12 @@ Covered treatments/conditions, exclusions, and waiting periods — one row per i
 |---|---|---|
 | id | UUID PK | |
 | policy_document_id | UUID FK → policy_document | |
-| item_type | TEXT | 'covered' \| 'excluded' \| 'waiting_period' \| 'sub_limit' |
-| category | TEXT | normalized treatment/condition category (controlled vocabulary — see `treatment_category` below) |
+| item_type | TEXT | 'covered' \| 'excluded' \| 'waiting_period' \| 'sub_limit' \| 'claim_condition' |
+| category | TEXT | normalized treatment/condition category (controlled vocabulary — see `treatment_category` below). For 'claim_condition', a short label like "cashless claim intimation" rather than a treatment name. |
 | description | TEXT | plain-English description |
-| waiting_period_days | INT NULL | only for item_type='waiting_period' |
+| waiting_period_value | INT NULL | only for item_type='waiting_period'. The number **exactly as the source clause states it** — e.g. 24, not a day count. Extracted by the LLM; never converted by it (see docs/GROUND_TRUTH_DATASET.md for why). |
+| waiting_period_unit | TEXT NULL | 'days' \| 'months' \| 'years' — the unit `waiting_period_value` is in, also taken verbatim from the clause. |
+| waiting_period_days | INT NULL | **Derived**, not extracted: computed from `waiting_period_value`/`waiting_period_unit` by `app/services/unit_conversion.py`'s single documented rule (1 month = 30 days; 1 year = 12 months = 360 days — years convert through months, not independently, so "36 months" and "3 years" always land on the identical day count). A display/sort convenience only — a real claim-eligibility check (Milestone 3's simulator) must use calendar-month arithmetic against the policy's actual start date, not this field. |
 | sub_limit_amount | NUMERIC NULL | only for item_type='sub_limit' |
 | confidence_label | TEXT | 'confirmed' \| 'conditional' \| 'uncertain' |
 | source_page | INT NULL | |
