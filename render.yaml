@@ -1,0 +1,96 @@
+# Render Blueprint for PolicyLens AI's backend (docs/BUILD_ORDER.md
+# Milestone 4 — beta deploy). Free tier throughout: no separate worker
+# (ingestion runs via FastAPI BackgroundTasks, not Celery — see
+# backend/app/workers/ingestion.py), and migrations run as part of the
+# start command rather than a preDeployCommand (preDeployCommand isn't
+# available on free-plan services).
+#
+# The frontend is deployed separately to Vercel, not from this file.
+#
+# Secrets (sync: false) are prompted for during the Blueprint creation
+# flow in the Render Dashboard — never hardcode them here.
+
+services:
+  - type: web
+    name: policylens-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_NAME
+        value: "PolicyLens AI API"
+      - key: ENVIRONMENT
+        value: production
+
+      - key: DATABASE_URL
+        fromDatabase:
+          name: policylens-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: policylens-redis
+          type: keyvalue
+          property: connectionString
+
+      # Random 256-bit secrets, generated on first deploy — no value to
+      # set yourself.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_API_KEY
+        generateValue: true
+
+      # LLM structuring/chat/simulator classification (app/services/llm.py).
+      - key: LLM_PROVIDER
+        value: anthropic
+      - key: LLM_MODEL
+        value: claude-sonnet-5-5
+      - key: LLM_API_KEY
+        sync: false
+
+      # Local, offline embedding model — no key needed.
+      - key: EMBEDDING_MODEL
+        value: all-MiniLM-L6-v2
+      - key: EMBEDDING_DIMENSIONS
+        value: "384"
+
+      # Email OTP delivery via Brevo (app/services/email.py). Leave
+      # EMAIL_PROVIDER unset to keep dev-mode debug codes instead.
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+
+      # Object storage via Cloudflare R2 (app/services/storage.py) — the
+      # local-filesystem stand-in doesn't survive this service's restarts.
+      - key: OBJECT_STORAGE_BUCKET
+        sync: false
+      - key: OBJECT_STORAGE_ENDPOINT_URL
+        sync: false
+      - key: OBJECT_STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: OBJECT_STORAGE_SECRET_ACCESS_KEY
+        sync: false
+
+      # Set to the deployed Vercel frontend's origin once known. Must be a
+      # JSON array (pydantic-settings parses list-typed env vars as JSON),
+      # e.g. ["https://policylens-ai.vercel.app"] — brackets and quotes
+      # included, even for one origin.
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: keyvalue
+    name: policylens-redis
+    plan: free
+    region: oregon
+
+databases:
+  - name: policylens-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "17"

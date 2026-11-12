@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,18 @@ class Settings(BaseSettings):
     environment: str = "development"
 
     database_url: str = "postgresql+psycopg://localhost/policylens_dev"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg_driver(cls, v: str) -> str:
+        # Render (and most managed Postgres providers) hand out a plain
+        # postgresql:// URL, which SQLAlchemy would otherwise try to open
+        # with psycopg2 (not installed here — this project uses psycopg3).
+        # Rewriting the scheme here means a provider's connection string
+        # can be used as-is, no manual edit needed.
+        if v.startswith("postgresql://"):
+            return "postgresql+psycopg://" + v[len("postgresql://") :]
+        return v
 
     # See app/services/storage.py — unset keeps the local-filesystem dev
     # stand-in; set all four to use Cloudflare R2 (S3-compatible) instead,
