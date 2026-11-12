@@ -1,7 +1,7 @@
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.core.security import get_current_user
 from app.models.policy import PolicyCoverageItem, TreatmentCategory
 from app.models.simulation import ClaimSimulation
 from app.models.user import User
-from app.schemas.simulation import SimulationRequestIn, SimulationResultOut
+from app.schemas.simulation import SimulationFeedbackIn, SimulationRequestIn, SimulationResultOut
 from app.services.llm import get_llm_client
 from app.services.simulator import CoverageFact, SimulationInput, TraceStep, simulate_claim
 
@@ -144,6 +144,56 @@ def simulate(
         has_unresolved_warning=simulation.has_unresolved_warning,
         calculation_trace=simulation.calculation_trace,
         created_at=simulation.created_at,
+        feedback_matched_expectation=simulation.feedback_matched_expectation,
+        feedback_comment=simulation.feedback_comment,
+    )
+
+
+def _get_owned_simulation_or_404(policy_id: uuid.UUID, simulation_id: uuid.UUID, db: Session, user: User) -> ClaimSimulation:
+    simulation = db.execute(
+        select(ClaimSimulation).where(
+            ClaimSimulation.id == simulation_id,
+            ClaimSimulation.policy_document_id == policy_id,
+            ClaimSimulation.user_id == user.id,
+        )
+    ).scalar_one_or_none()
+    if simulation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulation not found")
+    return simulation
+
+
+@router.post("/{simulation_id}/feedback", response_model=SimulationResultOut)
+def submit_simulation_feedback(
+    policy_id: uuid.UUID,
+    simulation_id: uuid.UUID,
+    payload: SimulationFeedbackIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> SimulationResultOut:
+    _get_owned_policy_or_404(policy_id, db, current_user)
+    simulation = _get_owned_simulation_or_404(policy_id, simulation_id, db, current_user)
+
+    simulation.feedback_matched_expectation = payload.matched_expectation
+    simulation.feedback_comment = payload.comment
+    simulation.feedback_submitted_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(simulation)
+
+    category = (
+        db.get(TreatmentCategory, simulation.treatment_category_id) if simulation.treatment_category_id else None
+    )
+    return SimulationResultOut(
+        id=simulation.id,
+        scenario_text=simulation.scenario_text,
+        matched_category=category.display_name if category else None,
+        estimated_bill_amount=simulation.estimated_bill_amount,
+        estimated_payable_amount=simulation.estimated_payable_amount,
+        estimated_out_of_pocket=simulation.estimated_out_of_pocket,
+        has_unresolved_warning=simulation.has_unresolved_warning,
+        calculation_trace=simulation.calculation_trace,
+        created_at=simulation.created_at,
+        feedback_matched_expectation=simulation.feedback_matched_expectation,
+        feedback_comment=simulation.feedback_comment,
     )
 
 
@@ -177,6 +227,8 @@ def list_simulations(
                 has_unresolved_warning=sim.has_unresolved_warning,
                 calculation_trace=sim.calculation_trace,
                 created_at=sim.created_at,
+                feedback_matched_expectation=sim.feedback_matched_expectation,
+                feedback_comment=sim.feedback_comment,
             )
         )
     return out

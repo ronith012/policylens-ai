@@ -23,6 +23,8 @@ class SimulatorEngagementOut(BaseModel):
     policies_with_at_least_one_simulation: int
     simulator_adoption_rate: float | None
     unresolved_warning_rate: float | None
+    feedback_submission_rate: float | None
+    feedback_matched_expectation_rate: float | None
 
 
 class ConfidenceBreakdownOut(BaseModel):

@@ -106,6 +106,13 @@ def simulator_engagement(db: Session) -> dict:
         select(func.count()).where(ClaimSimulation.has_unresolved_warning.is_(True))
     ).scalar_one()
 
+    feedback_submitted = db.execute(
+        select(func.count()).where(ClaimSimulation.feedback_submitted_at.is_not(None))
+    ).scalar_one()
+    feedback_matched = db.execute(
+        select(func.count()).where(ClaimSimulation.feedback_matched_expectation.is_(True))
+    ).scalar_one()
+
     return {
         "total_simulations": total_simulations,
         "distinct_users": distinct_users,
@@ -114,6 +121,8 @@ def simulator_engagement(db: Session) -> dict:
         "unresolved_warning_rate": (
             unresolved_warning_count / total_simulations if total_simulations else None
         ),
+        "feedback_submission_rate": (feedback_submitted / total_simulations) if total_simulations else None,
+        "feedback_matched_expectation_rate": (feedback_matched / feedback_submitted) if feedback_submitted else None,
     }
 
 

@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import ForeignKey, Numeric, String
+from sqlalchemy import DateTime, ForeignKey, Numeric, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,3 +38,10 @@ class ClaimSimulation(UUIDPKMixin, TimestampMixin, Base):
     estimated_out_of_pocket: Mapped[float] = mapped_column(Numeric)
     has_unresolved_warning: Mapped[bool] = mapped_column(default=False)
     calculation_trace: Mapped[list] = mapped_column(JSONB, default=list)
+
+    # Structured feedback prompt per docs/BUILD_ORDER.md Milestone 4 ("did
+    # this match what you expected?"). One feedback per simulation, so
+    # these live on this row rather than a separate table.
+    feedback_matched_expectation: Mapped[bool | None] = mapped_column(nullable=True)
+    feedback_comment: Mapped[str | None] = mapped_column(String, nullable=True)
+    feedback_submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

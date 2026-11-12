@@ -138,6 +138,13 @@ export interface SimulationResult {
   has_unresolved_warning: boolean;
   calculation_trace: SimulationTraceStep[];
   created_at: string;
+  feedback_matched_expectation: boolean | null;
+  feedback_comment: string | null;
+}
+
+export interface SimulationFeedback {
+  matched_expectation: boolean;
+  comment?: string | null;
 }
 
 export const api = {
@@ -184,4 +191,11 @@ export const api = {
     }),
 
   listSimulations: (policyId: string) => request<SimulationResult[]>(`/policies/${policyId}/simulate`),
+
+  submitSimulationFeedback: (policyId: string, simulationId: string, feedback: SimulationFeedback) =>
+    request<SimulationResult>(`/policies/${policyId}/simulate/${simulationId}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(feedback),
+    }),
 };

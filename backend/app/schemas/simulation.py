@@ -39,3 +39,10 @@ class SimulationResultOut(BaseModel):
     has_unresolved_warning: bool
     calculation_trace: list[TraceStepOut]
     created_at: datetime
+    feedback_matched_expectation: bool | None = None
+    feedback_comment: str | None = None
+
+
+class SimulationFeedbackIn(BaseModel):
+    matched_expectation: bool
+    comment: str | None = None

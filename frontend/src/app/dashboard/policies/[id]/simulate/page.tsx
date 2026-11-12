@@ -44,6 +44,11 @@ export default function SimulatorPage() {
       .finally(() => setLoading(false));
   }, [params.id, router]);
 
+  function handleFeedbackSubmitted(updated: SimulationResult) {
+    setResult((prev) => (prev?.id === updated.id ? updated : prev));
+    setHistory((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
+  }
+
   async function handleRun(e: React.FormEvent) {
     e.preventDefault();
     if (!scenarioText.trim() || !billAmount || !sumInsured) return;
@@ -164,7 +169,7 @@ export default function SimulatorPage() {
 
       {result && (
         <div className="mb-6">
-          <SimulatorResultPanel result={result} />
+          <SimulatorResultPanel result={result} policyId={params.id} onFeedbackSubmitted={handleFeedbackSubmitted} />
         </div>
       )}
 
@@ -175,7 +180,12 @@ export default function SimulatorPage() {
             {history
               .filter((h) => h.id !== result?.id)
               .map((h) => (
-                <SimulatorResultPanel key={h.id} result={h} />
+                <SimulatorResultPanel
+                  key={h.id}
+                  result={h}
+                  policyId={params.id}
+                  onFeedbackSubmitted={handleFeedbackSubmitted}
+                />
               ))}
           </div>
         </div>

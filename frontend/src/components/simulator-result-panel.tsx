@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ConfidenceLabel, SimulationResult, SimulationTraceStep } from "@/lib/api";
+import { ApiError, api, type ConfidenceLabel, type SimulationResult, type SimulationTraceStep } from "@/lib/api";
 
 const CONFIDENCE_CONFIG: Record<ConfidenceLabel, { label: string; className: string }> = {
   confirmed: { label: "Confirmed", className: "bg-success text-success-foreground" },
@@ -50,7 +51,82 @@ function TraceRow({ step }: { step: SimulationTraceStep }) {
   );
 }
 
-export function SimulatorResultPanel({ result }: { result: SimulationResult }) {
+function FeedbackPrompt({
+  policyId,
+  result,
+  onSubmitted,
+}: {
+  policyId: string;
+  result: SimulationResult;
+  onSubmitted: (updated: SimulationResult) => void;
+}) {
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState<"matched" | "not_matched" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (result.feedback_matched_expectation !== null) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Thanks for the feedback — you said this{" "}
+        {result.feedback_matched_expectation ? "matched" : "didn't match"} what you expected.
+      </p>
+    );
+  }
+
+  async function submit(matched: boolean) {
+    setSubmitting(matched ? "matched" : "not_matched");
+    setError(null);
+    try {
+      const updated = await api.submitSimulationFeedback(policyId, result.id, {
+        matched_expectation: matched,
+        comment: comment.trim() || null,
+      });
+      onSubmitted(updated);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save your feedback. Please try again.");
+    } finally {
+      setSubmitting(null);
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <p className="text-sm font-medium">Did this match what you expected?</p>
+      <textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder="Optional: tell us why (not required)"
+        rows={2}
+        className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      />
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={submitting !== null} onClick={() => submit(true)}>
+          {submitting === "matched" ? "Saving..." : "Yes, matched"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={submitting !== null}
+          onClick={() => submit(false)}
+        >
+          {submitting === "not_matched" ? "Saving..." : "No, it didn't"}
+        </Button>
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+export function SimulatorResultPanel({
+  result,
+  policyId,
+  onFeedbackSubmitted,
+}: {
+  result: SimulationResult;
+  policyId: string;
+  onFeedbackSubmitted?: (updated: SimulationResult) => void;
+}) {
   const [traceOpen, setTraceOpen] = useState(result.has_unresolved_warning);
 
   return (
@@ -102,6 +178,12 @@ export function SimulatorResultPanel({ result }: { result: SimulationResult }) {
             </div>
           )}
         </div>
+
+        <FeedbackPrompt
+          policyId={policyId}
+          result={result}
+          onSubmitted={(updated) => onFeedbackSubmitted?.(updated)}
+        />
       </CardContent>
     </Card>
   );
