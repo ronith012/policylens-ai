@@ -148,18 +148,18 @@ export interface SimulationFeedback {
 }
 
 export const api = {
-  requestOtp: (phoneNumber: string) =>
+  requestOtp: (email: string) =>
     request<OTPRequestResponse>("/auth/otp/request", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone_number: phoneNumber }),
+      body: JSON.stringify({ email }),
     }),
 
-  verifyOtp: (phoneNumber: string, code: string) =>
+  verifyOtp: (email: string, code: string) =>
     request<TokenResponse>("/auth/otp/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone_number: phoneNumber, code }),
+      body: JSON.stringify({ email, code }),
     }),
 
   listPolicies: () => request<PolicyDocument[]>("/policies"),

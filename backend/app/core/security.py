@@ -19,10 +19,10 @@ def generate_otp_code() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-def hash_otp_code(code: str, phone_number: str) -> str:
-    # Salting with the phone number is enough here — these are 6-digit,
+def hash_otp_code(code: str, email: str) -> str:
+    # Salting with the email is enough here — these are 6-digit,
     # 5-minute-lived, single-use codes, not long-term secrets.
-    return hashlib.sha256(f"{phone_number}:{code}".encode()).hexdigest()
+    return hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
 
 
 def create_access_token(user_id: uuid.UUID) -> str:

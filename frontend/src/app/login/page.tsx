@@ -11,8 +11,8 @@ import { ApiError, api, setToken } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [step, setStep] = useState<"phone" | "otp">("phone");
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [step, setStep] = useState<"email" | "otp">("email");
+  const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [devCode, setDevCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await api.requestOtp(phoneNumber);
+      const res = await api.requestOtp(email);
       setDevCode(res.debug_code ?? null);
       setStep("otp");
     } catch (err) {
@@ -38,7 +38,7 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await api.verifyOtp(phoneNumber, code);
+      const res = await api.verifyOtp(email, code);
       setToken(res.access_token);
       router.push("/dashboard");
     } catch (err) {
@@ -54,22 +54,22 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle>PolicyLens AI</CardTitle>
           <CardDescription>
-            {step === "phone"
-              ? "Enter your phone number to sign in. No password needed."
-              : `Enter the 6-digit code sent to ${phoneNumber}.`}
+            {step === "email"
+              ? "Enter your email to sign in. No password needed."
+              : `Enter the 6-digit code sent to ${email}.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {step === "phone" ? (
+          {step === "email" ? (
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone number</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="phone"
-                  type="tel"
-                  placeholder="+919876543210"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
@@ -92,7 +92,7 @@ export default function LoginPage() {
                 />
                 {devCode && (
                   <p className="text-xs text-muted-foreground">
-                    Dev mode — no SMS provider configured yet. Your code is{" "}
+                    Dev mode — no email provider configured yet. Your code is{" "}
                     <span className="font-mono text-foreground">{devCode}</span>.
                   </p>
                 )}
@@ -101,8 +101,8 @@ export default function LoginPage() {
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Verifying..." : "Verify & sign in"}
               </Button>
-              <Button type="button" variant="ghost" className="w-full" onClick={() => setStep("phone")}>
-                Use a different number
+              <Button type="button" variant="ghost" className="w-full" onClick={() => setStep("email")}>
+                Use a different email
               </Button>
             </form>
           )}

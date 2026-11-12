@@ -8,7 +8,10 @@
 Landing page
    │
    ▼
-Sign up (phone number) ──▶ OTP verification ──▶ (optional) name + language preference
+Sign up (email) ──▶ OTP verification ──▶ (optional) name + language preference
+
+<!-- Originally phone number (TRD §2 lists both as options); switched to
+email for the beta cohort — see docs/BUILD_ORDER.md Milestone 4 for why. -->
    │
    ▼
 Empty dashboard ("Upload your first policy")
