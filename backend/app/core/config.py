@@ -9,7 +9,15 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://localhost/policylens_dev"
 
+    # See app/services/storage.py — unset keeps the local-filesystem dev
+    # stand-in; set all four to use Cloudflare R2 (S3-compatible) instead,
+    # required on any host with an ephemeral filesystem (e.g. Render free
+    # web services, which wipe local files on every restart/spin-down).
     object_storage_bucket: str | None = None
+    object_storage_endpoint_url: str | None = None
+    object_storage_access_key_id: str | None = None
+    object_storage_secret_access_key: str | None = None
+
     redis_url: str = "redis://localhost:6379/0"
 
     # Wrapped behind an internal LLMClient interface — see app/services/llm.py.

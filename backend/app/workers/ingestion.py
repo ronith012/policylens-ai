@@ -25,6 +25,7 @@ from app.models.policy import PolicyClauseEmbedding, PolicyCoverageItem, PolicyD
 from app.services.clause_segmentation import segment_pages_into_clauses
 from app.services.embeddings import embed_texts
 from app.services.llm import get_llm_client
+from app.services.storage import StorageReadError, get_storage_client
 from app.services.text_extraction import extract_image_page, extract_pdf_pages
 
 logger = logging.getLogger(__name__)
@@ -42,9 +43,8 @@ def process_policy_document(policy_document_id: str) -> dict:
         db.commit()
 
         try:
-            with open(policy_document.original_file_url, "rb") as f:
-                file_bytes = f.read()
-        except OSError:
+            file_bytes = get_storage_client().read(policy_document.original_file_url)
+        except (OSError, StorageReadError):
             policy_document.status = "failed"
             db.commit()
             logger.exception("process_policy_document: could not read stored file for %s", policy_document_id)
