@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -10,7 +12,10 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 def require_admin(x_admin_api_key: str | None = Header(default=None)) -> None:
-    if x_admin_api_key != settings.admin_api_key:
+    # secrets.compare_digest rather than != — a plain string comparison
+    # short-circuits on the first mismatched byte, which leaks how many
+    # leading characters a guess got right via response timing.
+    if x_admin_api_key is None or not secrets.compare_digest(x_admin_api_key, settings.admin_api_key):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin key")
 
 

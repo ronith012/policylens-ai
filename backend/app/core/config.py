@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # OBJECT_STORAGE_BUCKET is configured — see app/services/storage.py.
     local_storage_dir: str = "storage"
 
+    # Must be overridden with the real deployed frontend origin(s) before
+    # any non-local deployment — the dev default allows nothing else.
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # Gates GET /admin/metrics (docs/BUILD_ORDER.md Milestone 4). Dev default
