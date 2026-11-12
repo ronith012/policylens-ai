@@ -88,6 +88,10 @@ services:
     name: policylens-redis
     plan: free
     region: oregon
+    # No entries = deny all public-internet access. Our backend still
+    # reaches it fine over the private network (same region) — this
+    # allow list only governs access from outside Render.
+    ipAllowList: []
 
 databases:
   - name: policylens-db
