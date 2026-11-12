@@ -11,6 +11,7 @@ from app.core.security import create_access_token, generate_otp_code, hash_otp_c
 from app.models.otp import OTPChallenge
 from app.models.user import User
 from app.schemas.auth import OTPRequestIn, OTPRequestOut, OTPVerifyIn, TokenOut
+from app.services.sms import SMSDeliveryError, get_sms_client
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -54,11 +55,20 @@ def request_otp(payload: OTPRequestIn, request: Request, db: Session = Depends(g
     db.add(challenge)
     db.commit()
 
-    # No SMS provider is wired up yet (see docs/TRD.md stack notes). In
-    # development only, return the code directly so the flow is testable
-    # end to end; a real deployment must never do this.
-    debug_code = code if settings.environment == "development" else None
-    return OTPRequestOut(message="OTP sent", debug_code=debug_code)
+    if settings.sms_provider == "unset":
+        # No SMS provider configured — dev/test only. Return the code
+        # directly so the flow is testable end to end; never do this once
+        # SMS_PROVIDER is set, regardless of environment.
+        debug_code = code if settings.environment == "development" else None
+        return OTPRequestOut(message="OTP sent", debug_code=debug_code)
+
+    try:
+        get_sms_client().send_otp(payload.phone_number, code)
+    except SMSDeliveryError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Couldn't send the code. Please try again."
+        )
+    return OTPRequestOut(message="OTP sent", debug_code=None)
 
 
 @router.post("/otp/verify", response_model=TokenOut)

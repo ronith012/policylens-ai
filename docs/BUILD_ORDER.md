@@ -6,7 +6,7 @@ Principle: build the trust/traceability infrastructure before any feature that d
 
 ## Milestone 0 — Foundations (Week 1–2)
 - [x] Repo scaffold: Next.js frontend, FastAPI backend, Postgres+pgvector. (Object storage is a local-filesystem stand-in for now — see `backend/app/services/storage.py` — swap for S3 when `OBJECT_STORAGE_BUCKET` is set; not yet needed at MVP scale.)
-- [x] Auth: OTP login (phone number), JWT session issuance. (No real SMS provider wired up yet — dev mode returns the code directly in the API response; must be replaced before any non-local deployment.)
+- [x] Auth: OTP login (phone number), JWT session issuance. Real SMS delivery via MSG91 (`app/services/sms.py`, behind an internal `SMSClient` interface, same pattern as the LLM/storage/embedding clients) — set `SMS_PROVIDER=msg91` plus `MSG91_AUTH_KEY`/`MSG91_TEMPLATE_ID` once you have an MSG91 account, authkey, and an OTP template with India DLT registration completed (that signup/approval is on you — not something this can do on your behalf). We generate and verify the OTP ourselves; MSG91 only relays the code we already generated, never its own OTP store. `SMS_PROVIDER` unset (the default) keeps dev mode: no SMS sent, code returned directly in the API response — verified this still works unchanged.
 - [x] Database migrations for `users`, `policy_document`, `policy_field`, `policy_coverage_item`, `treatment_category`, plus the rest of the schema and `otp_challenge`. Seeding the `treatment_category` controlled vocabulary is still pending (needed for Milestone 5, not blocking Milestone 1).
 - [x] `.cursorrules` / AI guardrails in place before any feature code was written.
 

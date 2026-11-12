@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     jwt_expires_minutes: int = 60 * 24 * 7
     otp_expires_minutes: int = 5
 
+    # Wrapped behind an internal SMSClient interface — see app/services/sms.py.
+    # Unset means dev mode: no SMS is sent, and the OTP code is returned
+    # directly in the API response instead (never do that once this is set).
+    sms_provider: str = "unset"
+    msg91_auth_key: str | None = None
+    msg91_template_id: str | None = None
+
     # Local filesystem stands in for S3-compatible object storage until
     # OBJECT_STORAGE_BUCKET is configured — see app/services/storage.py.
     local_storage_dir: str = "storage"
