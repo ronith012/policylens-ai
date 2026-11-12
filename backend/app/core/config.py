@@ -35,8 +35,8 @@ class Settings(BaseSettings):
     # Unset means dev mode: no email is sent, and the OTP code is returned
     # directly in the API response instead (never do that once this is set).
     email_provider: str = "unset"
-    gmail_address: str | None = None
-    gmail_app_password: str | None = None
+    brevo_api_key: str | None = None
+    brevo_sender_email: str | None = None
 
     # Local filesystem stands in for S3-compatible object storage until
     # OBJECT_STORAGE_BUCKET is configured — see app/services/storage.py.

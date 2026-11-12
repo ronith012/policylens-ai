@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25MB, per docs/PRD.md §7.1
 @router.post("", response_model=PolicyDocumentOut, status_code=status.HTTP_201_CREATED)
 def upload_policy(
     file: UploadFile,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     storage: StorageClient = Depends(get_storage_client),
@@ -50,8 +51,10 @@ def upload_policy(
     db.refresh(policy_document)
 
     # Async per docs/TRD.md §3 — this request returns immediately with
-    # status="uploaded"; the Celery worker takes it from there.
-    process_policy_document.delay(str(policy_document.id))
+    # status="uploaded"; the actual work runs in-process after the
+    # response is sent (see app/workers/ingestion.py's module docstring
+    # for why this isn't a separate Celery worker).
+    background_tasks.add_task(process_policy_document, str(policy_document.id))
 
     return policy_document
 

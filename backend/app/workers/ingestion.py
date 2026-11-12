@@ -1,5 +1,14 @@
-"""The async ingestion pipeline (docs/TRD.md §3): upload -> extraction ->
+"""The ingestion pipeline (docs/TRD.md §3): upload -> extraction ->
 clause segmentation -> embedding -> LLM structuring.
+
+Runs via FastAPI's BackgroundTasks (in-process, after the upload response
+is sent) rather than a separate Celery worker — Render's free compute plan
+doesn't offer a free Background Worker service type, only free Web
+Services/Postgres/Key Value, and this app's beta deploy stays on the free
+tier throughout. The tradeoff: a free web service can be restarted by Render
+at any time, which would kill an in-flight ingestion job (rare, and the
+document just stays at `status="processing"` — the user re-uploads, same
+as the documented credit-exhaustion failure mode already handled below).
 
 If no LLM provider is configured, the task stops after embedding rather
 than fabricating policy_field/policy_coverage_item rows — see the
@@ -17,12 +26,10 @@ from app.services.clause_segmentation import segment_pages_into_clauses
 from app.services.embeddings import embed_texts
 from app.services.llm import get_llm_client
 from app.services.text_extraction import extract_image_page, extract_pdf_pages
-from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(name="app.workers.ingestion.process_policy_document")
 def process_policy_document(policy_document_id: str) -> dict:
     db = SessionLocal()
     try:

@@ -30,7 +30,7 @@ psql policylens_dev -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
 
 pgvector's Homebrew bottle is built against Postgres 17/18, not 16 — if you have `postgresql@16` running, stop it first (`brew services stop postgresql@16`) or the `vector` extension won't load.
 
-Redis is the Celery broker for the ingestion pipeline (Milestone 2); Tesseract is the local OCR engine for scanned/photographed policies (`eng` language data only — `brew install tesseract-lang` for others).
+Redis backs OTP request/verify rate limiting (`app/core/rate_limit.py`); Tesseract is the local OCR engine for scanned/photographed policies (`eng` language data only — `brew install tesseract-lang` for others). The ingestion pipeline itself runs in-process via FastAPI's `BackgroundTasks` (not a separate Celery worker — see docs/BUILD_ORDER.md Milestone 4 for why), so there's no separate worker process to start.
 
 ### Database (Docker path, alternative)
 
@@ -51,12 +51,7 @@ uvicorn app.main:app --reload --port 8000
 
 Health check: `curl http://localhost:8000/health`
 
-In a second terminal, start the ingestion worker (OCR/extraction/embedding runs here, not in the API process):
-
-```bash
-cd backend && source .venv/bin/activate
-celery -A app.workers.celery_app worker --loglevel=info -Q ingestion
-```
+No separate worker process to start — OCR/extraction/embedding/LLM structuring run in-process via FastAPI's `BackgroundTasks` after the upload request returns (see docs/BUILD_ORDER.md Milestone 4).
 
 ### Frontend
 
@@ -70,7 +65,7 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestone 0 and Milestone 1 (Policy Decoder, docs/BUILD_ORDER.md numbering) are functionally complete: repo/frontend/backend scaffolds, full database schema, email-based OTP auth (dev mode by default; real delivery via Gmail SMTP behind `EMAIL_PROVIDER`, see docs/BUILD_ORDER.md), file upload/list/get with per-user isolation, the full ingestion pipeline (async Celery+Redis native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings into pgvector, an Anthropic-backed LLM structuring pass), and a Policy Decoder page (`/dashboard/policies/[id]`) showing coverage/exclusions/waiting periods/sub-limits with confidence-colored badges and expandable source-clause citations. Verified end-to-end through the real worker and a live browser run — not mocks — on native-text, scanned, and realistic multi-section test PDFs.
+Milestone 0 and Milestone 1 (Policy Decoder, docs/BUILD_ORDER.md numbering) are functionally complete: repo/frontend/backend scaffolds, full database schema, email-based OTP auth (dev mode by default; real delivery via Brevo's HTTP API behind `EMAIL_PROVIDER`, see docs/BUILD_ORDER.md), file upload/list/get with per-user isolation, the full ingestion pipeline (async-via-BackgroundTasks native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings into pgvector, an Anthropic-backed LLM structuring pass), and a Policy Decoder page (`/dashboard/policies/[id]`) showing coverage/exclusions/waiting periods/sub-limits with confidence-colored badges and expandable source-clause citations. Verified end-to-end through a live browser run and real uploads — not mocks — on native-text, scanned, and realistic multi-section test PDFs.
 
 The accuracy audit ran against 8 real policy documents from 8 different Indian insurers (not synthetic fixtures), found and fixed a critical extraction bug plus two consistency issues, and re-verified clean — see docs/ACCURACY_AUDIT.md, docs/GROUND_TRUTH_DATASET.md, and docs/BUILD_ORDER.md.
 
