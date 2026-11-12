@@ -6,8 +6,11 @@ from app.core.config import settings
 from app.services.email import DevNullEmailClient, EmailDeliveryError, GmailSMTPClient, get_email_client
 
 
-def test_get_email_client_defaults_to_dev_null():
-    assert settings.email_provider == "unset"
+def test_get_email_client_defaults_to_dev_null(monkeypatch):
+    # Asserts the "unset" branch specifically, independent of this
+    # environment's actual .env — a real deployment legitimately sets
+    # EMAIL_PROVIDER=gmail, which should not make this test fail.
+    monkeypatch.setattr(settings, "email_provider", "unset")
     assert isinstance(get_email_client(), DevNullEmailClient)
 
 
