@@ -37,5 +37,10 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Gates GET /admin/metrics (docs/BUILD_ORDER.md Milestone 4). Dev default
+    # is intentionally not a secret — must be overridden before any
+    # non-local deployment, same caveat as the OTP dev-mode stub.
+    admin_api_key: str = "dev-only-insecure-admin-key-change-me"
+
 
 settings = Settings()
