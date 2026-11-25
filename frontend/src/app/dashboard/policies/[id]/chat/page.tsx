@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,14 @@ function AssistantMessage({ message }: { message: ChatMessage }) {
 }
 
 export default function AskYourPolicyChatPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-10 text-sm text-muted-foreground">Loading...</div>}>
+      <AskYourPolicyChatPageInner />
+    </Suspense>
+  );
+}
+
+function AskYourPolicyChatPageInner() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);

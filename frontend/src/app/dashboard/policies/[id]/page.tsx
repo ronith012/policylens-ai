@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { ClauseCitation } from "@/components/clause-citation";
 import { CoverageStatusBadge } from "@/components/coverage-status-badge";
@@ -44,6 +44,14 @@ const SECTION_ORDER: { type: CoverageItemType; title: string }[] = [
 const LOW_CONFIDENCE_THRESHOLD = 0.7;
 
 export default function PolicyDecoderPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-10 text-sm text-muted-foreground">Loading...</div>}>
+      <PolicyDecoderPageInner />
+    </Suspense>
+  );
+}
+
+function PolicyDecoderPageInner() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const [policy, setPolicy] = useState<PolicyDocument | null>(null);

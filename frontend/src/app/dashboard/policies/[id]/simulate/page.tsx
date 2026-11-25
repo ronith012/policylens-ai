@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { SimulatorResultPanel } from "@/components/simulator-result-panel";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,14 @@ import { Label } from "@/components/ui/label";
 import { ApiError, api, clearToken, getToken, type SimulationResult } from "@/lib/api";
 
 export default function SimulatorPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-10 text-sm text-muted-foreground">Loading...</div>}>
+      <SimulatorPageInner />
+    </Suspense>
+  );
+}
+
+function SimulatorPageInner() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
 
