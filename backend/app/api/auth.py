@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -12,6 +13,8 @@ from app.models.otp import OTPChallenge
 from app.models.user import User
 from app.schemas.auth import OTPRequestIn, OTPRequestOut, OTPVerifyIn, TokenOut
 from app.services.email import EmailDeliveryError, get_email_client
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -64,7 +67,8 @@ def request_otp(payload: OTPRequestIn, request: Request, db: Session = Depends(g
 
     try:
         get_email_client().send_otp(payload.email, code)
-    except EmailDeliveryError:
+    except (EmailDeliveryError, RuntimeError) as exc:
+        logger.error("OTP email delivery failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail="Couldn't send the code. Please try again."
         )

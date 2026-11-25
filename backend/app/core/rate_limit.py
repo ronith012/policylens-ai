@@ -15,10 +15,14 @@ allows doesn't matter, and the simpler implementation is one line of Redis
 logic instead of a library dependency.
 """
 
+import logging
+
 import redis
 from fastapi import HTTPException, status
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 _redis_client: redis.Redis | None = None
 
@@ -31,10 +35,16 @@ def get_redis_client() -> redis.Redis:
 
 
 def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
-    client = get_redis_client()
-    count = client.incr(key)
-    if count == 1:
-        client.expire(key, window_seconds)
+    try:
+        client = get_redis_client()
+        count = client.incr(key)
+        if count == 1:
+            client.expire(key, window_seconds)
+    except redis.RedisError as exc:
+        # Redis being unreachable shouldn't take down the OTP flow entirely —
+        # fail open rather than surface an unhandled 500 to the caller.
+        logger.error("Rate limiter Redis call failed, failing open: %s", exc)
+        return
     if count > limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
