@@ -122,7 +122,7 @@ export default function DashboardPage() {
                     {policy.plan_name ? (
                       <p className="font-medium">{policy.plan_name}</p>
                     ) : isPending ? (
-                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-4 w-40 bg-border" />
                     ) : (
                       <p className="font-medium text-muted-foreground">Untitled policy</p>
                     )}
@@ -131,7 +131,7 @@ export default function DashboardPage() {
                         {policy.insurer_name} &middot; {dateLabel}
                       </p>
                     ) : isPending ? (
-                      <Skeleton className="h-3 w-56" />
+                      <Skeleton className="h-3 w-56 bg-border" />
                     ) : (
                       <p className="text-sm text-muted-foreground">Insurer not yet identified &middot; {dateLabel}</p>
                     )}
