@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import date, datetime, timezone
 
@@ -14,6 +15,8 @@ from app.models.user import User
 from app.schemas.simulation import SimulationFeedbackIn, SimulationRequestIn, SimulationResultOut
 from app.services.llm import get_llm_client
 from app.services.simulator import CoverageFact, SimulationInput, TraceStep, simulate_claim
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/policies/{policy_id}/simulate", tags=["simulator"])
 
@@ -45,8 +48,18 @@ def simulate(
     # The one LLM touchpoint in this whole feature — pure classification,
     # never touches the payout math. See .cursorrules §2 and
     # app/services/simulator.py's module docstring.
-    llm_client = get_llm_client()
-    matched_key = llm_client.map_scenario_to_category(payload.scenario_text, category_keys)
+    try:
+        llm_client = get_llm_client()
+        matched_key = llm_client.map_scenario_to_category(payload.scenario_text, category_keys)
+    except Exception:
+        # Same class of bug as request_otp/ask_policy_question: an
+        # unhandled exception here strips CORS headers and looks like a
+        # browser CORS error. Most likely cause: LLM_API_KEY unset/invalid.
+        logger.exception("simulate: LLM scenario classification failed for policy %s", policy_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Couldn't run this scenario right now. Please try again.",
+        )
 
     matched_category = None
     exclusions: list[CoverageFact] = []

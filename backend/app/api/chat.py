@@ -1,6 +1,7 @@
+import logging
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,8 @@ from app.models.user import User
 from app.schemas.chat import ChatCitationOut, ChatMessageOut, ChatQuestionIn
 from app.services.llm import get_llm_client
 from app.services.rag import retrieve_relevant_clauses
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/policies/{policy_id}/chat", tags=["chat"])
 
@@ -107,8 +110,18 @@ def ask_policy_question(
         else []
     )
 
-    llm_client = get_llm_client()
-    answer = llm_client.answer_policy_question(payload.question, clauses)
+    try:
+        llm_client = get_llm_client()
+        answer = llm_client.answer_policy_question(payload.question, clauses)
+    except Exception:
+        # An LLM/config failure here shouldn't surface as an unhandled 500
+        # (which strips CORS headers and looks like a browser CORS error —
+        # see backend/app/api/auth.py's request_otp for the same class of
+        # bug). Most likely cause: LLM_API_KEY unset/invalid on the host.
+        logger.exception("ask_policy_question: LLM call failed for policy %s", policy_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Couldn't get an answer right now. Please try again."
+        )
 
     assistant_message = ChatMessage(
         chat_session_id=session.id,
