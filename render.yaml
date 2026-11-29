@@ -51,11 +51,15 @@ services:
       - key: LLM_API_KEY
         sync: false
 
-      # Local, offline embedding model — no key needed.
+      # Local, offline embedding model — no key needed. A static
+      # (non-transformer) model, not an ONNX transformer like
+      # all-MiniLM-L6-v2 — see backend/app/services/embeddings.py for why
+      # (the free-tier 512MB web service can't fit the latter's runtime
+      # memory overhead).
       - key: EMBEDDING_MODEL
-        value: all-MiniLM-L6-v2
+        value: minishlab/potion-base-8M
       - key: EMBEDDING_DIMENSIONS
-        value: "384"
+        value: "256"
 
       # Email OTP delivery via Brevo (app/services/email.py). Leave
       # EMAIL_PROVIDER unset to keep dev-mode debug codes instead.

@@ -40,11 +40,13 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_model: str = "unset"
 
-    # Local, offline embedding model (sentence-transformers) — no API key
-    # needed for MVP scale. Swap to a hosted embedding API behind the same
-    # interface (app/services/embeddings.py) later if quality/scale demands it.
-    embedding_model: str = "all-MiniLM-L6-v2"
-    embedding_dimensions: int = 384
+    # Local, offline embedding model (fastembed) — no API key needed for
+    # MVP scale. Swap to a hosted embedding API behind the same interface
+    # (app/services/embeddings.py) later if quality/scale demands it. A
+    # static (non-transformer) model, not an ONNX transformer like
+    # all-MiniLM-L6-v2 — see app/services/embeddings.py for why.
+    embedding_model: str = "minishlab/potion-base-8M"
+    embedding_dimensions: int = 256
 
     # OTP-based auth (no passwords, per docs/TRD.md §2)
     jwt_secret: str = "dev-only-insecure-secret-change-me"
