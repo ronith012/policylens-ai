@@ -155,15 +155,20 @@ function AskYourPolicyChatPageInner() {
           ) : (
             messages.map((message) =>
               message.role === "user" ? (
-                <div key={message.id} className="ml-auto max-w-[85%] rounded-lg bg-secondary px-4 py-3">
+                <div
+                  key={message.id}
+                  className="ml-auto max-w-[85%] animate-in fade-in slide-in-from-bottom-1 rounded-lg bg-secondary px-4 py-3 duration-200 ease-out"
+                >
                   <p className="text-sm text-secondary-foreground">{message.content}</p>
                 </div>
               ) : (
-                <AssistantMessage key={message.id} message={message} />
+                <div key={message.id} className="animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out">
+                  <AssistantMessage message={message} />
+                </div>
               )
             )
           )}
-          {sending && <p className="text-sm text-muted-foreground">Thinking...</p>}
+          {sending && <p className="animate-in fade-in text-sm text-muted-foreground duration-200">Thinking...</p>}
           <div ref={bottomRef} />
         </CardContent>
       </Card>
