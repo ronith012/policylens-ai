@@ -19,7 +19,11 @@ from app.core.config import settings
 
 @lru_cache(maxsize=1)
 def get_embedding_model() -> TextEmbedding:
-    return TextEmbedding(model_name=f"sentence-transformers/{settings.embedding_model}")
+    # threads=1: ONNX Runtime otherwise sizes its intra-op thread pool to the
+    # host's reported CPU count, and each thread carries its own buffers —
+    # on Render's free-tier 512MB web service that extra overhead is enough
+    # to get the process OOM-killed the first time a document is ingested.
+    return TextEmbedding(model_name=f"sentence-transformers/{settings.embedding_model}", threads=1)
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:

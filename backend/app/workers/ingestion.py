@@ -15,6 +15,7 @@ than fabricating policy_field/policy_coverage_item rows — see the
 `status` handling below.
 """
 
+import gc
 import logging
 
 from sqlalchemy import select
@@ -56,6 +57,13 @@ def process_policy_document(policy_document_id: str) -> dict:
             pages = extract_image_page(file_bytes)
 
         clauses = segment_pages_into_clauses(pages)
+
+        # Drop the raw file bytes/page buffers before loading the embedding
+        # model — on Render's free-tier 512MB web service, this process is
+        # already close to the limit, and the model load below is the
+        # tightest point in the pipeline (see app/services/embeddings.py).
+        del file_bytes, pages
+        gc.collect()
 
         if clauses:
             vectors = embed_texts([c.text for c in clauses])
