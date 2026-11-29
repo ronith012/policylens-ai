@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 export default function Home() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
-      <p className="mb-2 text-sm font-medium text-primary">PolicyLens AI</p>
+      <p className="mb-2 text-sm font-medium text-foreground">PolicyLens AI</p>
       <h1 className="max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">
         Understand your insurance before you need it.
       </h1>

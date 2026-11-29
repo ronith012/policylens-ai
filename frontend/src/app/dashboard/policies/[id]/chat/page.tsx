@@ -155,8 +155,8 @@ function AskYourPolicyChatPageInner() {
           ) : (
             messages.map((message) =>
               message.role === "user" ? (
-                <div key={message.id} className="ml-auto max-w-[85%] rounded-lg bg-primary px-4 py-3">
-                  <p className="text-sm text-primary-foreground">{message.content}</p>
+                <div key={message.id} className="ml-auto max-w-[85%] rounded-lg bg-secondary px-4 py-3">
+                  <p className="text-sm text-secondary-foreground">{message.content}</p>
                 </div>
               ) : (
                 <AssistantMessage key={message.id} message={message} />
