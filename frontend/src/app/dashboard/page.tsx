@@ -6,7 +6,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PolicyStatusBadge } from "@/components/policy-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, api, clearToken, getToken, type PolicyDocument } from "@/lib/api";
+
+// State-aware left accent per docs/DESIGN_SYSTEM.md's "trust over polish":
+// neutral while a policy is still being decoded (nothing to report yet),
+// the real status color only once there's a real outcome to show.
+const CARD_ACCENT: Record<PolicyDocument["status"], string> = {
+  uploaded: "border-l-4 border-l-border",
+  processing: "border-l-4 border-l-border",
+  ready: "border-l-4 border-l-success",
+  failed: "border-l-4 border-l-destructive",
+};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -97,24 +108,39 @@ export default function DashboardPage() {
         <p className="text-sm text-muted-foreground">No policies uploaded yet.</p>
       ) : (
         <div className="space-y-3">
-          {policies.map((policy) => (
-            <Card
-              key={policy.id}
-              className="cursor-pointer transition-colors hover:bg-muted/50"
-              onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
-            >
-              <CardContent className="flex items-center justify-between py-4">
-                <div>
-                  <p className="font-medium">{policy.plan_name ?? "Untitled policy"}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {policy.insurer_name ?? "Insurer not yet identified"} &middot;{" "}
-                    {new Date(policy.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <PolicyStatusBadge status={policy.status} />
-              </CardContent>
-            </Card>
-          ))}
+          {policies.map((policy) => {
+            const isPending = policy.status === "uploaded" || policy.status === "processing";
+            const dateLabel = new Date(policy.created_at).toLocaleDateString();
+            return (
+              <Card
+                key={policy.id}
+                className={`cursor-pointer transition-colors hover:bg-muted/50 ${CARD_ACCENT[policy.status]}`}
+                onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
+              >
+                <CardContent className="flex items-center justify-between py-4">
+                  <div className="flex-1 space-y-1.5">
+                    {policy.plan_name ? (
+                      <p className="font-medium">{policy.plan_name}</p>
+                    ) : isPending ? (
+                      <Skeleton className="h-4 w-40" />
+                    ) : (
+                      <p className="font-medium text-muted-foreground">Untitled policy</p>
+                    )}
+                    {policy.insurer_name ? (
+                      <p className="text-sm text-muted-foreground">
+                        {policy.insurer_name} &middot; {dateLabel}
+                      </p>
+                    ) : isPending ? (
+                      <Skeleton className="h-3 w-56" />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Insurer not yet identified &middot; {dateLabel}</p>
+                    )}
+                  </div>
+                  <PolicyStatusBadge status={policy.status} />
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
