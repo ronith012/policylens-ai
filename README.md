@@ -2,6 +2,10 @@
 
 > Understand your insurance before you need it.
 
+PolicyLens AI reads a health insurance policy PDF and explains it in plain language: what's covered, what's excluded (and under what conditions), waiting periods, and sub-limits — every fact traceable back to the exact clause and page it came from, never guessed. It also includes "Ask Your Policy AI" (a RAG-based chat scoped to your own policy) and a What-If Claim Simulator that estimates a claim's payout with a step-by-step, cited calculation trace.
+
+**Live demo:** [policylens-ai-dun.vercel.app](https://policylens-ai-dun.vercel.app) (frontend on Vercel, backend on Render — both free tier, so expect a cold-start delay on the first request after idling).
+
 Foundation docs live in [docs/](docs/): [PRD](docs/PRD.md), [TRD](docs/TRD.md), [Database Schema](docs/DATABASE_SCHEMA.md), [Design System](docs/DESIGN_SYSTEM.md), [App Flow](docs/APP_FLOW.md), [Build Order](docs/BUILD_ORDER.md). AI coding guardrails are in [.cursorrules](.cursorrules) — read it before touching anything related to the claim simulator or AI-generated UI text.
 
 ## Repo layout
@@ -15,9 +19,9 @@ docker-compose.yml   Optional containerized Postgres+pgvector/Redis (not require
 
 ## Local development setup
 
-This machine runs Postgres natively via Homebrew rather than Docker (Docker Desktop isn't installed here); `docker-compose.yml` is provided for contributors/CI who do have Docker.
+Two paths for Postgres/Redis: native via Homebrew (macOS), or Docker (`docker-compose.yml`), for whichever you have set up.
 
-### Database (native Homebrew path, matches this machine's current setup)
+### Database (native Homebrew path)
 
 ```bash
 brew install postgresql@17 pgvector redis tesseract
@@ -65,16 +69,24 @@ Opens at `http://localhost:3000`.
 
 ## Current status
 
-Milestone 0 and Milestone 1 (Policy Decoder, docs/BUILD_ORDER.md numbering) are functionally complete: repo/frontend/backend scaffolds, full database schema, email-based OTP auth (dev mode by default; real delivery via Brevo's HTTP API behind `EMAIL_PROVIDER`, see docs/BUILD_ORDER.md), file upload/list/get with per-user isolation, the full ingestion pipeline (async-via-BackgroundTasks native-text extraction with a local Tesseract OCR fallback, heuristic clause/section segmentation, local offline embeddings into pgvector, an Anthropic-backed LLM structuring pass), and a Policy Decoder page (`/dashboard/policies/[id]`) showing coverage/exclusions/waiting periods/sub-limits with confidence-colored badges and expandable source-clause citations. Verified end-to-end through a live browser run and real uploads — not mocks — on native-text, scanned, and realistic multi-section test PDFs.
+All three core MVP milestones (docs/BUILD_ORDER.md numbering) are built, deployed to production, and verified end-to-end: **Policy Decoder** (upload → OCR/native-text extraction → LLM structuring → coverage/exclusions/waiting periods/sub-limits, each with a confidence label and a source-clause citation), **Ask Your Policy AI** (RAG chat hard-scoped to one policy at a time, with a genuine "not addressed in your policy" state and zero cross-policy leakage), and the **What-If Claim Simulator** (a deterministic rules engine — zero LLM in the payout math — with a step-by-step calculation trace, source citations, and confidence badges).
 
-The accuracy audit ran against 8 real policy documents from 8 different Indian insurers (not synthetic fixtures), found and fixed a critical extraction bug plus two consistency issues, and re-verified clean — see docs/ACCURACY_AUDIT.md, docs/GROUND_TRUTH_DATASET.md, and docs/BUILD_ORDER.md.
+The accuracy audit ran against 8 real policy documents from 8 different Indian insurers (not synthetic fixtures) — see [docs/ACCURACY_AUDIT.md](docs/ACCURACY_AUDIT.md) and [docs/GROUND_TRUTH_DATASET.md](docs/GROUND_TRUTH_DATASET.md). Simulator dogfooding against those same 8 documents is tracked in [docs/SIMULATOR_DOGFOODING.md](docs/SIMULATOR_DOGFOODING.md).
 
-Milestone 2 (Ask Your Policy AI) is also done: a chat endpoint hard-scoped to one policy at a time (`app/services/rag.py`), with citation rendering and a genuine "not addressed in your policy" state — verified live in-browser to correctly refuse off-topic questions and to never leak one policy's clauses into another's answer. A small eval set lives in `backend/tests/eval/`.
-
-Milestone 3 (What-If Claim Simulator) is also done: a deterministic rules engine (`app/services/simulator.py`, zero LLM in the payout math, 16 passing unit tests) with a results page showing the estimated payable amount, a collapsible calculation trace with source citations, and the required disclaimer. Dogfooded against a real document (UIIC) — correctly zeroed a confirmed maternity exclusion, correctly computed calendar-accurate waiting-period clearance, and correctly flagged a conditional sub-limit as a warning rather than silently dropping it (a real bug dogfooding caught and fixed).
-
-All three core MVP milestones (Policy Decoder, Ask Your Policy AI, What-If Simulator) now have a working vertical slice. What's left before a real beta: the full ground-truth precision/recall computation across all extracted facts (only a verified sample exists), dogfooding the simulator against more than one document, and the controlled beta launch itself (Phase 5 of the roadmap).
+Milestone 4 (production hardening — rate limiting, admin metrics, structured feedback capture, real object storage) is done; what's left before a wider launch is the validation cohort itself (50–100 real policyholders) and closing the last couple of dogfooding gaps. Milestone 5 (multi-policy comparison, Claim Readiness Assistant, regional-language output) is intentionally not started yet — see docs/BUILD_ORDER.md for the full roadmap and gate criteria between milestones.
 
 ### Demo accounts
 
-No seed users — sign in with any email via `/login`; in development the OTP code is returned directly in the API response (`debug_code`) since no email provider is configured.
+No seed users — sign in with any email via `/login`. In local development (no `EMAIL_PROVIDER` set), the OTP code is returned directly in the API response (`debug_code`) instead of being emailed, so you can log in without configuring Brevo.
+
+## Contributing
+
+Issues and PRs are welcome. Before working on the claim simulator or any AI-generated UI text, read [.cursorrules](.cursorrules) — it encodes the accuracy/citation guarantees this project exists to keep. For anything nontrivial, open an issue first to discuss the approach; [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md) has the roadmap and what's intentionally deferred.
+
+## Disclaimer
+
+PolicyLens AI explains your policy's own stated terms and estimates claim outcomes based on them — it is not insurance, financial, or legal advice, and every answer is meant to be verified against your actual policy document before you rely on it for a real claim.
+
+## License
+
+[MIT](LICENSE)
