@@ -3,21 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AppHeader } from "@/components/app-header";
 import { PolicyStatusBadge } from "@/components/policy-status-badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, api, clearToken, getToken, type PolicyDocument } from "@/lib/api";
-
-// State-aware left accent per docs/DESIGN_SYSTEM.md's "trust over polish":
-// neutral while a policy is still being decoded (nothing to report yet),
-// the real status color only once there's a real outcome to show.
-const CARD_ACCENT: Record<PolicyDocument["status"], string> = {
-  uploaded: "border-l-4 border-l-border",
-  processing: "border-l-4 border-l-border",
-  ready: "border-l-4 border-l-success",
-  failed: "border-l-4 border-l-destructive",
-};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -66,19 +56,11 @@ export default function DashboardPage() {
     }
   }
 
-  function handleSignOut() {
-    clearToken();
-    router.push("/login");
-  }
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Your policies</h1>
-        <Button variant="ghost" onClick={handleSignOut}>
-          Sign out
-        </Button>
-      </div>
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      <div className="mx-auto max-w-3xl px-4 py-12">
+      <h1 className="mb-8 text-2xl font-semibold">Your policies</h1>
 
       <Card className="mb-8">
         <CardHeader>
@@ -107,17 +89,17 @@ export default function DashboardPage() {
       ) : policies.length === 0 ? (
         <p className="text-sm text-muted-foreground">No policies uploaded yet.</p>
       ) : (
-        <div className="space-y-4">
-          {policies.map((policy) => {
-            const isPending = policy.status === "uploaded" || policy.status === "processing";
-            const dateLabel = new Date(policy.created_at).toLocaleDateString();
-            return (
-              <Card
-                key={policy.id}
-                className={`cursor-pointer transition-colors hover:bg-muted/50 ${CARD_ACCENT[policy.status]}`}
-                onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
-              >
-                <CardContent className="flex items-center justify-between py-4">
+        <Card>
+          <CardContent className="divide-y divide-border p-0">
+            {policies.map((policy) => {
+              const isPending = policy.status === "uploaded" || policy.status === "processing";
+              const dateLabel = new Date(policy.created_at).toLocaleDateString();
+              return (
+                <div
+                  key={policy.id}
+                  className="flex cursor-pointer items-center justify-between px-6 py-4 transition-colors hover:bg-muted/50"
+                  onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
+                >
                   <div className="flex-1 space-y-1.5">
                     {policy.plan_name ? (
                       <p className="font-medium">{policy.plan_name}</p>
@@ -137,12 +119,13 @@ export default function DashboardPage() {
                     )}
                   </div>
                   <PolicyStatusBadge status={policy.status} />
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
       )}
+      </div>
     </div>
   );
 }

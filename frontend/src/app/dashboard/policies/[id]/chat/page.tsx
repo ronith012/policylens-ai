@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
+import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -134,7 +135,9 @@ function AskYourPolicyChatPageInner() {
   }
 
   return (
-    <div className="mx-auto flex h-screen max-w-3xl flex-col px-4 py-8">
+    <div className="flex min-h-screen flex-col bg-background">
+      <AppHeader />
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
       <div className="mb-6 flex items-center justify-between">
         <Button variant="ghost" className="-ml-2.5" onClick={() => router.push(`/dashboard/policies/${params.id}`)}>
           ← Back to policy
@@ -186,6 +189,7 @@ function AskYourPolicyChatPageInner() {
           Send
         </Button>
       </form>
+      </div>
     </div>
   );
 }

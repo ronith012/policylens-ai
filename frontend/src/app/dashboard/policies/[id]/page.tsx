@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { AppHeader } from "@/components/app-header";
 import { ClauseCitation } from "@/components/clause-citation";
 import { CoverageStatusBadge } from "@/components/coverage-status-badge";
 import { PolicyStatusBadge } from "@/components/policy-status-badge";
@@ -106,11 +107,14 @@ function PolicyDecoderPageInner() {
 
   if (error || !policy) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <p className="mb-4 text-sm text-destructive">{error ?? "Policy not found."}</p>
-        <Button variant="ghost" onClick={() => router.push("/dashboard")}>
-          Back to dashboard
-        </Button>
+      <div className="min-h-screen bg-background">
+        <AppHeader />
+        <div className="mx-auto max-w-3xl px-4 py-10">
+          <p className="mb-4 text-sm text-destructive">{error ?? "Policy not found."}</p>
+          <Button variant="ghost" onClick={() => router.push("/dashboard")}>
+            Back to dashboard
+          </Button>
+        </div>
       </div>
     );
   }
@@ -128,7 +132,9 @@ function PolicyDecoderPageInner() {
     policy.extraction_confidence_overall !== null && policy.extraction_confidence_overall < LOW_CONFIDENCE_THRESHOLD;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      <div className="mx-auto max-w-3xl px-4 py-12">
       <div className="mb-8 flex items-center justify-between">
         <div>
           <Button variant="ghost" className="mb-2 -ml-2.5" onClick={() => router.push("/dashboard")}>
@@ -230,6 +236,7 @@ function PolicyDecoderPageInner() {
             </Card>
           ) : null
         )}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { AppHeader } from "@/components/app-header";
 import { SimulatorResultPanel } from "@/components/simulator-result-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -82,7 +83,9 @@ function SimulatorPageInner() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      <div className="mx-auto max-w-3xl px-4 py-12">
       <div className="mb-8">
         <Button variant="ghost" className="mb-2 -ml-2.5" onClick={() => router.push(`/dashboard/policies/${params.id}`)}>
           ← Back to policy
@@ -198,6 +201,7 @@ function SimulatorPageInner() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
