@@ -1,5 +1,10 @@
 # PolicyLens AI
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Frontend: Next.js](https://img.shields.io/badge/frontend-Next.js-black.svg)](frontend)
+[![Backend: FastAPI](https://img.shields.io/badge/backend-FastAPI-009688.svg)](backend)
+[![Live demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://policylens-ai-dun.vercel.app)
+
 > Understand your insurance before you need it.
 
 PolicyLens AI reads a health insurance policy PDF and explains it in plain language: what's covered, what's excluded (and under what conditions), waiting periods, and sub-limits — every fact traceable back to the exact clause and page it came from, never guessed. It also includes "Ask Your Policy AI" (a RAG-based chat scoped to your own policy) and a What-If Claim Simulator that estimates a claim's payout with a step-by-step, cited calculation trace.
