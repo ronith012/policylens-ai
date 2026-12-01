@@ -58,6 +58,8 @@
   --text-lg: var(--font-size-lg);
   --text-xl: var(--font-size-xl);
   --text-2xl: var(--font-size-2xl);
+  --text-3xl: var(--font-size-3xl);
+  --text-4xl: var(--font-size-4xl);
 }
 
 :root {
@@ -108,6 +110,8 @@
   --font-size-lg: 22px;
   --font-size-xl: 28px;
   --font-size-2xl: 36px;
+  --font-size-3xl: 56px;
+  --font-size-4xl: 72px;
 }
 
 .dark {
