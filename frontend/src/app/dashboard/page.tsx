@@ -17,19 +17,19 @@ export default function DashboardPage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadPolicies = useCallback(async () => {
-    try {
-      setPolicies(await api.listPolicies());
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearToken();
-        router.push("/login");
-        return;
-      }
-      setError("Couldn't load your policies. Please refresh.");
-    } finally {
-      setLoading(false);
-    }
+  const loadPolicies = useCallback(() => {
+    return api
+      .listPolicies()
+      .then(setPolicies)
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken();
+          router.push("/login");
+          return;
+        }
+        setError("Couldn't load your policies. Please refresh.");
+      })
+      .finally(() => setLoading(false));
   }, [router]);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function DashboardPage() {
       router.push("/login");
       return;
     }
-    loadPolicies();
+    void loadPolicies();
   }, [loadPolicies, router]);
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
