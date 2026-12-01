@@ -1,10 +1,28 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import admin, auth, chat, policies, simulations
 from app.core.config import settings
+from app.core.database import SessionLocal
+from app.core.seed_data import seed_treatment_categories
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Idempotent — see app/core/seed_data.py for why this runs here rather
+    # than relying on someone running scripts/seed_treatment_categories.py
+    # by hand.
+    db = SessionLocal()
+    try:
+        seed_treatment_categories(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
