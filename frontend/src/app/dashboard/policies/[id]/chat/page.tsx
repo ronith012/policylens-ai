@@ -134,8 +134,8 @@ function AskYourPolicyChatPageInner() {
   }
 
   return (
-    <div className="mx-auto flex h-screen max-w-3xl flex-col px-4 py-6">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="mx-auto flex h-screen max-w-3xl flex-col px-4 py-8">
+      <div className="mb-6 flex items-center justify-between">
         <Button variant="ghost" className="-ml-2.5" onClick={() => router.push(`/dashboard/policies/${params.id}`)}>
           ← Back to policy
         </Button>

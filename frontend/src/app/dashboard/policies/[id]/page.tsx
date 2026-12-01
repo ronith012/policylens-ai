@@ -128,8 +128,8 @@ function PolicyDecoderPageInner() {
     policy.extraction_confidence_overall !== null && policy.extraction_confidence_overall < LOW_CONFIDENCE_THRESHOLD;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <div className="mb-6 flex items-center justify-between">
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="mb-8 flex items-center justify-between">
         <div>
           <Button variant="ghost" className="mb-2 -ml-2.5" onClick={() => router.push("/dashboard")}>
             ← Back

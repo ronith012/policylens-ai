@@ -82,8 +82,8 @@ function SimulatorPageInner() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <div className="mb-6">
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="mb-8">
         <Button variant="ghost" className="mb-2 -ml-2.5" onClick={() => router.push(`/dashboard/policies/${params.id}`)}>
           ← Back to policy
         </Button>
@@ -183,8 +183,8 @@ function SimulatorPageInner() {
 
       {!loading && history.length > 0 && (
         <div>
-          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Past scenarios</h2>
-          <div className="space-y-3">
+          <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past scenarios</h2>
+          <div className="space-y-4">
             {history
               .filter((h) => h.id !== result?.id)
               .map((h) => (

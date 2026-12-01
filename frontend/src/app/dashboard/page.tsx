@@ -72,7 +72,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-12">
       <div className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Your policies</h1>
         <Button variant="ghost" onClick={handleSignOut}>
@@ -107,7 +107,7 @@ export default function DashboardPage() {
       ) : policies.length === 0 ? (
         <p className="text-sm text-muted-foreground">No policies uploaded yet.</p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {policies.map((policy) => {
             const isPending = policy.status === "uploaded" || policy.status === "processing";
             const dateLabel = new Date(policy.created_at).toLocaleDateString();

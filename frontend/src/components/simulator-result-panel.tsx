@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,6 +129,43 @@ export function SimulatorResultPanel({
 }) {
   const [traceOpen, setTraceOpen] = useState(result.has_unresolved_warning);
 
+  // One-time count-up animation on the main payable amount when a new result
+  // renders. Keyed on result.id so it only runs once per fresh result, not on
+  // every re-render (e.g. feedback submission) and not for past scenarios
+  // being viewed again.
+  const targetAmount = Number(result.estimated_payable_amount);
+  const [displayedAmount, setDisplayedAmount] = useState(
+    Number.isFinite(targetAmount) ? targetAmount : 0
+  );
+  const animatedResultId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!Number.isFinite(targetAmount)) return;
+    if (animatedResultId.current === result.id) return;
+    animatedResultId.current = result.id;
+
+    const durationMs = 600;
+    const startTime = performance.now();
+    let rafId: number;
+
+    function tick(now: number) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / durationMs, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayedAmount(targetAmount * eased);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setDisplayedAmount(targetAmount);
+      }
+    }
+
+    setDisplayedAmount(0);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result.id]);
+
   return (
     <Card>
       <CardHeader>
@@ -152,7 +189,11 @@ export function SimulatorResultPanel({
         <div className="flex flex-wrap gap-8">
           <div>
             <p className="text-xs text-muted-foreground">Estimated payable amount</p>
-            <p className="text-3xl font-semibold tabular-nums">{formatRupees(result.estimated_payable_amount)}</p>
+            <p className="text-4xl font-bold tabular-nums">
+              {Number.isFinite(targetAmount)
+                ? formatRupees(String(Math.round(displayedAmount)))
+                : formatRupees(result.estimated_payable_amount)}
+            </p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">Your estimated out-of-pocket</p>
